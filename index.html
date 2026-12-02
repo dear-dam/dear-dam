@@ -80,7 +80,9 @@
     padding:8px 14px 9px; background:#fff; border-bottom:1px solid var(--line);
     font-size:12px; font-weight:700; color:#3F4854; text-align:left;
   }
-  .trip-dates .di{font-size:13px; line-height:1;}
+  .trip-dates .di{display:flex; align-items:center; color:#6B7684;}
+  .trip-dates .di svg{width:14px; height:14px; display:block;}
+  .trip-dates.empty .di{color:#B0B8C1;}
   .trip-dates .dtxt{font-variant-numeric:tabular-nums;}
   .trip-dates .chev{margin-left:auto; color:#C4CBD3; font-weight:800; font-size:13px;}
   .trip-dates.empty{color:#8B95A1;}
@@ -540,7 +542,7 @@
   </header>
 
   <button class="trip-dates empty" id="tripDates" aria-label="여행 날짜 설정">
-    <span class="di">📅</span><span class="dtxt" id="tripDatesTxt">여행 날짜 설정</span><span class="chev">›</span>
+    <span class="di" id="tripDatesIcon"></span><span class="dtxt" id="tripDatesTxt">여행 날짜 설정</span><span class="chev">›</span>
   </button>
 
   <section class="map-wrap" id="mapWrap">
@@ -1426,6 +1428,8 @@ function renderChrome() {
   $('#tripName').textContent = t.region || t.country;
   $('#tripSub').textContent = t.country + ' · ' + days + '일' + (t.itinerary.length ? ' · 일정 ' + t.itinerary.length + '개' : '');
   const datesTxt = rangeText(t);
+  const dIcon = $('#tripDatesIcon');
+  if (dIcon) dIcon.innerHTML = ICON.cal;
   const dBtn = $('#tripDates');
   if (dBtn) {
     dBtn.classList.toggle('empty', !datesTxt);
