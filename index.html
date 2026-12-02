@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f5f2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="수민 앱">
+<title>수민의 앱</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
+<style>
+  :root{
+    --bg:#f7f5f2; --card:#ffffff; --ink:#1d1b18; --muted:#6f6962;
+    --line:#e6e1da; --accent:#2f6b4f; --shadow:0 1px 2px rgba(29,27,24,.05),0 8px 24px rgba(29,27,24,.06);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#141312; --card:#1e1c1a; --ink:#f2efe9; --muted:#a39c92; --line:#2e2b28; --accent:#7fbf9b;
+      --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35); }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:calc(28px + env(safe-area-inset-top)) 20px calc(34px + env(safe-area-inset-bottom));
+    line-height:1.5;
+  }
+  main{max-width:520px;margin:0 auto}
+  header{margin:0 4px 22px}
+  .hello{font-size:13px;letter-spacing:.02em;color:var(--muted);margin:0 0 6px}
+  h1{font-size:23px;line-height:1.3;letter-spacing:-.02em;margin:0 0 8px;font-weight:700}
+  header p{font-size:14px;color:var(--muted);margin:0}
+  .cards{display:grid;gap:12px}
+  a.app{
+    display:flex;gap:14px;align-items:flex-start;
+    background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:17px 16px;text-decoration:none;color:inherit;box-shadow:var(--shadow);
+    -webkit-tap-highlight-color:transparent;transition:transform .12s ease;
+  }
+  a.app:active{transform:scale(.985)}
+  .emoji{
+    flex:none;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
+    font-size:23px;background:color-mix(in srgb,var(--accent) 12%,transparent);
+  }
+  .txt{min-width:0;flex:1}
+  .name{font-size:16px;font-weight:650;letter-spacing:-.01em;margin:1px 0 3px;display:flex;align-items:center;gap:6px}
+  .desc{font-size:13.5px;color:var(--muted);margin:0}
+  .arrow{flex:none;align-self:center;color:var(--muted);font-size:18px}
+  .tip{
+    margin:22px 4px 0;padding:14px 15px;border-radius:14px;
+    border:1px dashed var(--line);background:color-mix(in srgb,var(--card) 60%,transparent);
+    font-size:12.5px;color:var(--muted);line-height:1.6;
+  }
+  .tip b{color:var(--ink);font-weight:650}
+  footer{margin:20px 4px 0;font-size:11.5px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="hello">수민 님의 웹앱</p>
+    <h1>오늘 쓸 앱은<br>여기서 바로 열려요</h1>
+    <p>아이폰 사파리에서 열리고, 홈 화면에 추가하면 앱처럼 쓸 수 있어요.</p>
+  </header>
+
+  <nav class="cards">
+    <a class="app" href="travel.html">
+      <span class="emoji">✈️</span>
+      <span class="txt">
+        <span class="name">여행 일정·경비</span>
+        <span class="desc">일정 짜고, 쓴 돈 기록하고, 지도로 동선 확인</span>
+      </span>
+      <span class="arrow">›</span>
+    </a>
+    <a class="app" href="assistant.html">
+      <span class="emoji">🌿</span>
+      <span class="txt">
+        <span class="name">수민의 비서</span>
+        <span class="desc">돈 관리·예산·관심사 한 화면에</span>
+      </span>
+      <span class="arrow">›</span>
+    </a>
+  </nav>
+
+  <div class="tip">
+    <b>홈 화면에 추가하는 법</b><br>
+    사파리에서 앱을 연 뒤 아래쪽 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누르면 돼요.
+    두 앱 각각 따로 추가해 두면 다음부터는 아이콘만 누르면 열려요.
+  </div>
+
+  <footer>주소를 아는 사람은 누구나 열 수 있는 공개 주소예요 · GitHub Pages</footer>
+</main>
+</body>
+</html>
