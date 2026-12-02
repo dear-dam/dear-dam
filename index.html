@@ -364,6 +364,11 @@
   .ap-end-row{display:flex; align-items:center; gap:7px;}
   .ap-end-row .field{flex:1; min-width:0;}
   .ap-daytag{flex:0 0 auto; display:inline-flex; align-items:center; padding:7px 9px; border-radius:9px; background:#FFF4E5; color:#B4690E; font-size:11.5px; font-weight:800;}
+  .ap-tz{display:flex; align-items:center; gap:8px; margin:2px 0 10px; padding:8px 10px; background:#F4F7FB; border:1px solid #E3EAF3; border-radius:11px;}
+  .ap-tz-txt{flex:1 1 auto; min-width:0; font-size:11.5px; font-weight:650; color:#8B95A1; line-height:1.35; word-break:keep-all;}
+  .ap-tz-txt.ok{color:#2B6FD6;}
+  .ap-tz-txt.manual{color:#B4690E;}
+  .ap-tz-sel{flex:0 0 auto; max-width:88px; border:1px solid #DCE3EC; background:#fff; border-radius:8px; padding:5px 3px; font-size:11px; font-weight:700; color:#4E5968;}
   #apFlightNo{text-transform:uppercase;}
   .field[type="number"]{-moz-appearance:textfield;}
   .field[type="number"]::-webkit-inner-spin-button,.field[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none; margin:0;}
@@ -375,6 +380,7 @@
   .mv-times{display:flex; align-items:center; gap:5px; margin-top:5px; flex-wrap:wrap;}
   .mv-arrow{color:#B0B8C1; font-size:10.5px; font-weight:700;}
   .mv-dur{font-size:10.5px; font-weight:700; color:#5A6572; background:#F2F4F6; padding:2px 6px; border-radius:6px;}
+  .mv-tz{font-size:10.5px; font-weight:700; color:#2B6FD6; background:#EEF4FF; padding:2px 6px; border-radius:6px;}
   .mv-day{font-size:10px; font-weight:800; color:#B4690E; background:#FFF4E5; padding:2px 5px; border-radius:6px;}
   .mv-route{font-size:11.5px; font-weight:650; color:#4E5968; margin-top:4px; display:flex; align-items:center; gap:4px; flex-wrap:wrap; word-break:keep-all;}
   .mv-route i{font-style:normal; color:#B0B8C1;}
@@ -726,12 +732,22 @@ function durText(min) {
   if (h && r) return h + '시간 ' + r + '분';
   return h ? h + '시간' : r + '분';
 }
-/* 출발 시각 + 소요 분 → 도착 시각(자정 넘김은 offset 1) */
-function endFromStartHM(start, dur) {
+/* 출발 시각 + 소요 분 + 시차(분) → 도착지 현지 시각. 자정을 넘기면 offset(+1·-1일)도 계산 */
+function endFromStartHM(start, dur, tzDiff) {
   const p = String(start || '').split(':');
   if (!/^\d{2}:\d{2}$/.test(String(start || '')) || !(dur > 0)) return null;
-  const total = Number(p[0]) * 60 + Number(p[1]) + dur;
-  return { end: pad2(Math.floor(total / 60) % 24) + ':' + pad2(total % 60), offset: Math.floor(total / 1440) };
+  const total = Number(p[0]) * 60 + Number(p[1]) + Math.round(Number(dur) || 0) + Math.round(Number(tzDiff) || 0);
+  const offset = Math.floor(total / 1440);
+  const mins = ((total % 1440) + 1440) % 1440;
+  return { end: pad2(Math.floor(mins / 60)) + ':' + pad2(mins % 60), offset: offset };
+}
+/* 날짜 이동 배지 문구: +1일 / -1일 / 2일 뒤 */
+function dayOffsetText(off) {
+  const n = Math.round(Number(off) || 0);
+  if (!n) return '';
+  if (n === 1) return '+1일';
+  if (n === -1) return '-1일';
+  return (n > 0 ? '+' : '') + n + '일';
 }
 /* 같은 Day 안에서 출발시간 순서에 맞는 자리에 끼워 넣기 */
 function insertItineraryItem(t, item) {
@@ -1407,10 +1423,14 @@ function normalizeTrip(t) {
         toAddr: mv === 'place' ? '' : String(i.toAddr || '').slice(0, 120),
         toName: mv === 'place' ? '' : String(i.toName || '').slice(0, 60),
         toCode: mv === 'place' ? '' : String(i.toCode || '').toUpperCase().slice(0, 4),
+        /* 시차 — 출발·도착 시간대와 분 단위 시차. 예전 저장분은 0/빈 값으로 읽고 그대로 동작합니다. */
+        fromTz: mv === 'place' ? '' : (isValidTz(i.fromTz) ? String(i.fromTz).slice(0, 40) : ''),
+        toTz: mv === 'place' ? '' : (isValidTz(i.toTz) ? String(i.toTz).slice(0, 40) : ''),
+        tzDiffMin: mv === 'place' ? 0 : clamp(Math.round(Number(i.tzDiffMin) || 0), -24 * 60, 24 * 60),
         startTime: mv === 'place' ? '' : (st || (mv !== 'place' && /^\d{2}:\d{2}$/.test(i.time || '') ? String(i.time).slice(0, 5) : '')),
         durationMin: mv === 'place' ? 0 : Math.max(0, Math.min(60 * 48, parseInt(i.durationMin, 10) || 0)),
         endTime: mv === 'place' ? '' : (/^\d{2}:\d{2}$/.test(i.endTime || '') ? String(i.endTime).slice(0, 5) : ''),
-        endOffset: mv === 'place' ? 0 : (Number(i.endOffset) === 1 ? 1 : 0)
+        endOffset: mv === 'place' ? 0 : clamp(Math.round(Number(i.endOffset) || 0), -3, 3)
       };
     }) : [],
     expenses: Array.isArray(t.expenses) ? t.expenses.map((e) => ({
@@ -1424,6 +1444,18 @@ function normalizeTrip(t) {
   };
   if (out.startDate && out.endDate && nightsBetween(out.startDate, out.endDate) < 0) out.endDate = out.startDate;
   if (out.startDate && !out.endDate) out.endDate = out.startDate;
+  /* 시간대만 저장된 예전 데이터는 시차를 다시 계산하고, 소요시간이 있으면 도착시간도 시차에 맞춥니다. */
+  out.itinerary.forEach(function (it) {
+    if (it.type === 'place') return;
+    if (!it.tzDiffMin && it.fromTz && it.toTz) {
+      const d = tzDiffMinutes(it.fromTz, it.toTz, tripDayWhen(out, it.day));
+      if (d !== null) it.tzDiffMin = d;
+    }
+    if (it.startTime && it.durationMin > 0 && (it.fromTz || it.toTz)) {
+      const r = endFromStartHM(it.startTime, it.durationMin, it.tzDiffMin);
+      if (r) { it.endTime = r.end; it.endOffset = r.offset; }
+    }
+  });
   const dateDays = tripDateDays(out);
   out.days = Math.max(dateDays || out.days, ...out.itinerary.map((i) => i.day), 1);
   return out;
@@ -2266,8 +2298,9 @@ function moveCardHtml(it, idx, total) {
   if (it.startTime) times.push('<span class="stop-time">' + esc(it.startTime) + '</span>');
   if (it.startTime && it.endTime) times.push('<span class="mv-arrow">→</span>');
   if (it.endTime) times.push('<span class="stop-time">' + esc(it.endTime) + '</span>');
-  if (Number(it.endOffset) === 1) times.push('<span class="mv-day">+1일</span>');
+  if (Number(it.endOffset)) times.push('<span class="mv-day">' + dayOffsetText(it.endOffset) + '</span>');
   if (it.durationMin) times.push('<span class="mv-dur">' + durText(it.durationMin) + '</span>');
+  if (Number(it.tzDiffMin)) times.push('<span class="mv-tz">시차 ' + tzDiffText(it.tzDiffMin) + '</span>');
   const fromC = hasMoveCoord(it, 'from'), toC = hasMoveCoord(it, 'to');
   const fromName = it.fromName || it.from || '';
   const toName = it.toName || it.to || '';
@@ -2877,6 +2910,142 @@ const AIRPORTS = [
 ];
 const AIRPORT_POPULAR = ['ICN', 'GMP', 'PUS', 'CJU', 'FUK', 'NRT', 'HND', 'KIX', 'CTS', 'OKA', 'TPE', 'BKK'];
 
+/* =====================================================================
+   시간대(IANA) — 출발지·도착지 시차 자동 계산
+   ===================================================================== */
+/* 국가코드 → 대표 시간대 (한 나라에 시간대가 여럿이면 공항·도시별 값이 우선) */
+const COUNTRY_TZ = {
+  KR: 'Asia/Seoul', KP: 'Asia/Pyongyang', JP: 'Asia/Tokyo', CN: 'Asia/Shanghai', HK: 'Asia/Hong_Kong',
+  MO: 'Asia/Macau', TW: 'Asia/Taipei', TH: 'Asia/Bangkok', VN: 'Asia/Ho_Chi_Minh', SG: 'Asia/Singapore',
+  MY: 'Asia/Kuala_Lumpur', ID: 'Asia/Jakarta', PH: 'Asia/Manila', IN: 'Asia/Kolkata', LK: 'Asia/Colombo',
+  NP: 'Asia/Kathmandu', MV: 'Indian/Maldives', AE: 'Asia/Dubai', SA: 'Asia/Riyadh', IL: 'Asia/Jerusalem',
+  TR: 'Europe/Istanbul', RU: 'Europe/Moscow', KZ: 'Asia/Almaty', MN: 'Asia/Ulaanbaatar', KH: 'Asia/Phnom_Penh',
+  LA: 'Asia/Vientiane', MM: 'Asia/Yangon', BN: 'Asia/Brunei', GU: 'Pacific/Guam', MP: 'Pacific/Saipan',
+  AU: 'Australia/Sydney', NZ: 'Pacific/Auckland', FJ: 'Pacific/Fiji',
+  US: 'America/New_York', CA: 'America/Toronto', MX: 'America/Mexico_City',
+  BR: 'America/Sao_Paulo', AR: 'America/Argentina/Buenos_Aires', CL: 'America/Santiago', PE: 'America/Lima',
+  GB: 'Europe/London', IE: 'Europe/Dublin', FR: 'Europe/Paris', DE: 'Europe/Berlin', IT: 'Europe/Rome',
+  ES: 'Europe/Madrid', PT: 'Europe/Lisbon', NL: 'Europe/Amsterdam', BE: 'Europe/Brussels', AT: 'Europe/Vienna',
+  CH: 'Europe/Zurich', GR: 'Europe/Athens', CZ: 'Europe/Prague', PL: 'Europe/Warsaw', HU: 'Europe/Budapest',
+  HR: 'Europe/Zagreb', SE: 'Europe/Stockholm', NO: 'Europe/Oslo', DK: 'Europe/Copenhagen', FI: 'Europe/Helsinki',
+  IS: 'Atlantic/Reykjavik', EG: 'Africa/Cairo', ZA: 'Africa/Johannesburg', MA: 'Africa/Casablanca',
+  KE: 'Africa/Nairobi', ET: 'Africa/Addis_Ababa'
+};
+/* 내장 공항 40곳의 시간대 (미국·호주처럼 한 나라에 시간대가 여럿인 곳도 정확히) */
+const AIRPORT_TZ = {
+  ICN: 'Asia/Seoul', GMP: 'Asia/Seoul', PUS: 'Asia/Seoul', CJU: 'Asia/Seoul', CJJ: 'Asia/Seoul', TAE: 'Asia/Seoul',
+  FUK: 'Asia/Tokyo', NRT: 'Asia/Tokyo', HND: 'Asia/Tokyo', KIX: 'Asia/Tokyo', CTS: 'Asia/Tokyo', OKA: 'Asia/Tokyo',
+  TPE: 'Asia/Taipei', BKK: 'Asia/Bangkok', DMK: 'Asia/Bangkok',
+  DAD: 'Asia/Ho_Chi_Minh', HAN: 'Asia/Ho_Chi_Minh', SGN: 'Asia/Ho_Chi_Minh',
+  SIN: 'Asia/Singapore', HKG: 'Asia/Hong_Kong',
+  SYD: 'Australia/Sydney', MEL: 'Australia/Melbourne',
+  CDG: 'Europe/Paris', ORY: 'Europe/Paris', LHR: 'Europe/London', FCO: 'Europe/Rome', BCN: 'Europe/Madrid', ZRH: 'Europe/Zurich',
+  JFK: 'America/New_York', LAX: 'America/Los_Angeles', SFO: 'America/Los_Angeles', GUM: 'Pacific/Guam', HNL: 'Pacific/Honolulu',
+  PVG: 'Asia/Shanghai', SHA: 'Asia/Shanghai', PEK: 'Asia/Shanghai',
+  MNL: 'Asia/Manila', CEB: 'Asia/Manila', KUL: 'Asia/Kuala_Lumpur', DPS: 'Asia/Makassar'
+};
+AIRPORTS.forEach(function (a) { if (AIRPORT_TZ[a.code]) a.tz = AIRPORT_TZ[a.code]; });
+/* 내장 도시 29곳의 시간대 (같은 나라 안의 다른 시간대를 구분) */
+const CITY_TZ = {
+  '후쿠오카': 'Asia/Tokyo', '도쿄': 'Asia/Tokyo', '오사카': 'Asia/Tokyo', '교토': 'Asia/Tokyo', '삿포로': 'Asia/Tokyo', '오키나와': 'Asia/Tokyo',
+  '타이베이': 'Asia/Taipei', '방콕': 'Asia/Bangkok', '다낭': 'Asia/Ho_Chi_Minh', '나트랑': 'Asia/Ho_Chi_Minh',
+  '하노이': 'Asia/Ho_Chi_Minh', '호치민': 'Asia/Ho_Chi_Minh', '파리': 'Europe/Paris', '제주': 'Asia/Seoul',
+  '시드니': 'Australia/Sydney', '멜버른': 'Australia/Melbourne', '홍콩': 'Asia/Hong_Kong', '마카오': 'Asia/Macau',
+  '싱가포르': 'Asia/Singapore', '런던': 'Europe/London', '로마': 'Europe/Rome', '바르셀로나': 'Europe/Madrid',
+  '취리히': 'Europe/Zurich', '인터라켄': 'Europe/Zurich', '리스본': 'Europe/Lisbon', '뉴욕': 'America/New_York',
+  '로스앤젤레스': 'America/Los_Angeles', '호놀룰루': 'Pacific/Honolulu', '괌': 'Pacific/Guam'
+};
+PRESETS.forEach(function (p) { p.tz = CITY_TZ[p.region] || COUNTRY_TZ[isoCode(p.country)] || ''; });
+
+const TZ_FMT_CACHE = {};
+function tzFormatter(tz) {
+  if (!TZ_FMT_CACHE[tz]) {
+    TZ_FMT_CACHE[tz] = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
+  }
+  return TZ_FMT_CACHE[tz];
+}
+function isValidTz(tz) {
+  if (!tz) return false;
+  try { tzFormatter(String(tz)); return true; } catch (e) { return false; }
+}
+/* 그 시간대의 UTC 오프셋(분). 서머타임은 when 시점 기준으로 자동 반영됩니다. */
+function tzOffsetMin(tz, when) {
+  if (!isValidTz(tz)) return null;
+  const d = (when instanceof Date && isFinite(when.getTime())) ? when : new Date(when || Date.now());
+  if (!isFinite(d.getTime())) return null;
+  try {
+    const p = {};
+    tzFormatter(String(tz)).formatToParts(d).forEach(function (x) { if (x.type !== 'literal') p[x.type] = x.value; });
+    const asUTC = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour) % 24, Number(p.minute), Number(p.second));
+    return Math.round((asUTC - d.getTime()) / 60000);
+  } catch (e) { return null; }
+}
+/* 여행 Day의 날짜(정오 UTC) — 서머타임 경계를 피하려고 낮 시간대를 기준으로 잡습니다 */
+function tripDayWhen(t, day) {
+  const base = (t && isoDateStr(t.startDate)) ? addDaysISO(t.startDate, Math.max(1, parseInt(day, 10) || 1) - 1) : ymdOf(new Date());
+  const p = base.split('-');
+  return new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12, 0, 0));
+}
+/* 도착지 오프셋 − 출발지 오프셋 (분). 예: 서울(+9)→상하이(+8) = -60 */
+function tzDiffMinutes(fromTz, toTz, when) {
+  const a = tzOffsetMin(fromTz, when), b = tzOffsetMin(toTz, when);
+  if (a === null || b === null) return null;
+  return b - a;
+}
+function utcOffsetText(min) {
+  const m = Math.round(Number(min) || 0);
+  const a = Math.abs(m), h = Math.floor(a / 60), mm = a % 60;
+  return 'UTC' + (m < 0 ? '-' : m > 0 ? '+' : '±') + h + (mm ? ':' + pad2(mm) : '');
+}
+function tzDiffText(min) {
+  const m = Math.round(Number(min) || 0);
+  if (!m) return '시차 없음';
+  const a = Math.abs(m), h = Math.floor(a / 60), mm = a % 60;
+  return (m > 0 ? '+' : '-') + (h ? h + '시간' : '') + (mm ? (h ? ' ' : '') + mm + '분' : '');
+}
+/* 국가코드·공항 코드가 없을 때: 경도로 대략적인 시간대 (15도 = 1시간) */
+const LNG_TZ = ['Etc/GMT+12', 'Pacific/Pago_Pago', 'Pacific/Honolulu', 'America/Anchorage', 'America/Los_Angeles',
+  'America/Denver', 'America/Chicago', 'America/New_York', 'America/Halifax', 'America/Sao_Paulo', 'Etc/GMT+2',
+  'Atlantic/Azores', 'Europe/London', 'Europe/Paris', 'Europe/Athens', 'Europe/Moscow', 'Asia/Dubai', 'Asia/Karachi',
+  'Asia/Dhaka', 'Asia/Bangkok', 'Asia/Shanghai', 'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Noumea', 'Pacific/Auckland',
+  'Pacific/Tongatapu', 'Pacific/Kiritimati'];
+function tzFromLng(lng) {
+  const n = Number(lng);
+  if (!isFinite(n)) return '';
+  const h = Math.max(-12, Math.min(14, Math.round(n / 15)));
+  return LNG_TZ[h + 12] || '';
+}
+/* 공항·장소 선택값에서 시간대 찾기: 공항 코드 → 국가코드 → 경도 순서 */
+function pickupTz(pick) {
+  if (!pick) return '';
+  if (isValidTz(pick.tz)) return String(pick.tz);
+  const code = String(pick.code || '').toUpperCase();
+  if (code && AIRPORT_TZ[code]) return AIRPORT_TZ[code];
+  const apt = AIRPORTS.find(function (a) { return a.code === code; });
+  if (apt && apt.tz) return apt.tz;
+  const cc = String(pick.countryCode || '').toUpperCase();
+  if (cc && isValidTz(COUNTRY_TZ[cc])) return COUNTRY_TZ[cc];
+  return tzFromLng(pick.lng);
+}
+/* 목록에서 고르지 않고 이름만 입력해도, 공항명·코드·도시명·별칭·나라명이 정확히 맞으면 시간대를 찾습니다 */
+function tzFromText(text) {
+  const s = normKey(text);
+  if (!s) return '';
+  for (let i = 0; i < AIRPORTS.length; i++) {
+    const a = AIRPORTS[i];
+    if (s === a.code.toLowerCase() || normKey(a.name) === s || normKey(a.city) === s ||
+      normKey(a.name + '(' + a.code + ')') === s) return a.tz || '';
+    const aka = a.aka || [];
+    for (let j = 0; j < aka.length; j++) { if (normKey(aka[j]) === s) return a.tz || ''; }
+  }
+  const cc = isoCode(text);
+  if (cc && isValidTz(COUNTRY_TZ[cc])) return COUNTRY_TZ[cc];
+  return '';
+}
+
 const normKey = (s) => String(s || '').toLowerCase().replace(/[\s()\[\].,·\-]/g, '');
 function airportSearch(q, limit) {
   const s = normKey(q);
@@ -2958,6 +3127,8 @@ function openAddSchedule(seed) {
     note: String(seed.note || '')
   };
   let endOffset = 0;
+  /* 시차 직접 보정값(분). null이면 자동 계산, 숫자면 사용자가 고른 값 */
+  let tzAdjMin = null;
 
   /* 출발·도착 공항/역의 선택 결과 (좌표·주소) — 입력 글자를 고치면 지워집니다 */
   let fromPick = null, toPick = null;
@@ -3084,15 +3255,22 @@ function openAddSchedule(seed) {
     if (box) box.innerHTML = '';
   }
   function airportPick(a) {
-    return { lat: a.lat, lng: a.lng, title: airportLabel(a), addr: a.addr, code: a.code, inputText: airportLabel(a), src: 'airport' };
+    return { lat: a.lat, lng: a.lng, title: airportLabel(a), addr: a.addr, code: a.code, inputText: airportLabel(a), src: 'airport',
+      tz: a.tz || AIRPORT_TZ[a.code] || COUNTRY_TZ[isoCode(a.country)] || '', countryCode: isoCode(a.country) };
   }
   function osmPick(r) {
     const nm = placeNameFrom(r) || '이름 없는 장소';
+    const cc = countryCodeOf(r);
+    const lat = Number(r.lat), lng = Number(r.lon);
+    const code = String((r.address || {}).IATA || '').toUpperCase().slice(0, 3);
     return {
-      lat: Number(r.lat), lng: Number(r.lon), title: nm,
+      lat: lat, lng: lng, title: nm,
       addr: String(r.display_name || '').replace(/, /g, ' ').slice(0, 100),
-      code: String((r.address || {}).IATA || '').toUpperCase().slice(0, 3),
-      inputText: nm, src: 'osm'
+      code: code,
+      inputText: nm, src: 'osm',
+      /* 지도 검색 결과도 나라 코드·경도로 시간대를 추론합니다. */
+      countryCode: cc,
+      tz: (code && AIRPORT_TZ[code]) || (cc && COUNTRY_TZ[cc]) || tzFromLng(lng) || ''
     };
   }
   function applyPick(which, pick) {
@@ -3104,6 +3282,9 @@ function openAddSchedule(seed) {
     if (input) input.value = pick.inputText;
     clearEndpointResults(which);
     setEndpointStatus(which);
+    /* 출발지·도착지가 바뀌면 직접 보정은 풀고 새 시간대로 다시 계산합니다. */
+    tzAdjMin = null;
+    refreshTzAndTimes();
   }
   function pickByIndex(which, kind, i) {
     const st = epState[which];
@@ -3122,33 +3303,81 @@ function openAddSchedule(seed) {
     el.innerHTML = ICON.pin + '<span>' + esc(text) + '</span>';
   }
 
+  /* 현재 출발·도착지의 시간대와 시차(분). 자동 계산이 기본이고, 사용자가 고르면 그 값을 씁니다. */
+  function tzInfo() {
+    const fromTz = pickupTz(fromPick) || tzFromText(draft.from), toTz = pickupTz(toPick) || tzFromText(draft.to);
+    let autoDiff = 0, fromOff = null, toOff = null, known = false;
+    if (fromTz && toTz) {
+      const when = tripDayWhen(t, day);
+      fromOff = tzOffsetMin(fromTz, when);
+      toOff = tzOffsetMin(toTz, when);
+      if (fromOff !== null && toOff !== null) { autoDiff = toOff - fromOff; known = true; }
+    }
+    const manual = tzAdjMin !== null;
+    return {
+      fromTz: fromTz, toTz: toTz, fromOff: fromOff, toOff: toOff,
+      autoDiff: autoDiff, diff: manual ? tzAdjMin : autoDiff, known: known, manual: manual
+    };
+  }
+  function renderTzBar() {
+    const el = $('#apTzBar');
+    if (!el) return;
+    const i = tzInfo();
+    let txt = '🕒 ';
+    if (i.known) {
+      txt += '시차 ' + (i.diff ? tzDiffText(i.diff) : '없음') +
+        ' (출발 ' + utcOffsetText(i.fromOff) + ' → 도착 ' + utcOffsetText(i.toOff) + ')';
+      if (i.manual) txt += ' · 직접 보정';
+    } else if (i.manual) {
+      txt += '시차 ' + tzDiffText(i.diff) + ' (직접 보정)';
+    } else {
+      txt += '출발지·도착지를 고르면 시차를 자동으로 계산해요';
+    }
+    el.textContent = txt;
+    el.className = 'ap-tz-txt' + (i.known ? ' ok' : '') + (i.manual ? ' manual' : '');
+  }
+  function tzAdjOptions() {
+    const cur = tzAdjMin === null ? 'auto' : String(tzAdjMin);
+    let html = '<option value="auto"' + (cur === 'auto' ? ' selected' : '') + '>자동</option>';
+    for (let m = -720; m <= 840; m += 30) {
+      if (!m) continue;
+      html += '<option value="' + m + '"' + (cur === String(m) ? ' selected' : '') + '>' + tzDiffText(m) + '</option>';
+    }
+    return html;
+  }
   function updateCalcHint() {
     const hint = $('#apCalcHint');
     const tag = $('#apEndTag');
-    if (tag) tag.style.display = endOffset === 1 ? 'inline-flex' : 'none';
+    const offTxt = dayOffsetText(endOffset);
+    if (tag) {
+      tag.style.display = offTxt ? 'inline-flex' : 'none';
+      tag.textContent = offTxt;
+    }
     if (!hint) return;
     const dur = readDuration();
     const end = $('#apEnd') ? $('#apEnd').value : '';
+    const tzi = tzInfo();
+    const tzTxt = (tzi.known || tzi.manual) ? ' · 시차 ' + (tzi.diff ? tzDiffText(tzi.diff) : '없음') + ' 반영' : '';
     if (dur > 0 && /^\d{2}:\d{2}$/.test(end)) {
       hint.className = 'hint ok';
-      hint.textContent = '도착 ' + end + (endOffset === 1 ? ' (다음 날)' : '') + ' · 총 ' + durText(dur);
+      hint.textContent = '도착 ' + end + (offTxt ? ' (' + offTxt + ')' : '') + ' · 총 ' + durText(dur) + tzTxt;
     } else {
       hint.className = 'hint';
-      hint.textContent = '출발시간과 소요시간을 넣으면 도착시간을 자동으로 계산해요. 도착시간을 직접 고치면 소요시간이 다시 맞춰져요.';
+      hint.textContent = '출발시간과 소요시간을 넣으면 도착시간을 자동으로 계산해요(시차 반영). 도착시간을 직접 고치면 소요시간이 다시 맞춰져요.';
     }
   }
-  /* 출발시간·소요시간이 바뀌면 도착시간을 즉시 다시 계산 */
+  /* 출발시간·소요시간이 바뀌면 시차를 넣어 도착시간을 즉시 다시 계산 */
   function setEndFromStart() {
     const startEl = $('#apStart'), endEl = $('#apEnd');
     if (!startEl || !endEl) return;
     const start = startEl.value, dur = readDuration();
     if (/^\d{2}:\d{2}$/.test(start) && dur > 0) {
-      const r = endFromStartHM(start, dur);
+      const r = endFromStartHM(start, dur, tzInfo().diff);
       if (r) { endEl.value = r.end; endOffset = r.offset; }
     }
     updateCalcHint();
   }
-  /* 도착시간을 직접 고치면 소요시간을 거꾸로 맞춤 */
+  /* 도착시간을 직접 고치면 시차를 빼고 소요시간을 거꾸로 맞춤 */
   function setDurationFromEnd() {
     const startEl = $('#apStart'), endEl = $('#apEnd');
     if (!startEl || !endEl) return;
@@ -3156,13 +3385,25 @@ function openAddSchedule(seed) {
     if (/^\d{2}:\d{2}$/.test(sv) && /^\d{2}:\d{2}$/.test(ev)) {
       const sm = Number(sv.slice(0, 2)) * 60 + Number(sv.slice(3, 5));
       const em = Number(ev.slice(0, 2)) * 60 + Number(ev.slice(3, 5));
-      let d = em - sm;
+      let d = em - sm - (tzInfo().diff || 0);
       endOffset = 0;
-      if (d < 0) { d += 1440; endOffset = 1; }
+      while (d < 0) { d += 1440; endOffset += 1; }
       $('#apDurH').value = d >= 60 ? String(Math.floor(d / 60)) : '';
       $('#apDurM').value = d % 60 ? String(d % 60) : '';
     }
     updateCalcHint();
+  }
+  /* 시차가 바뀌었을 때: 시차 표시를 갱신하고, 입력된 시간 조합을 다시 계산 */
+  function refreshTzAndTimes() {
+    const adj = $('#apTzAdj');
+    if (adj) adj.value = tzAdjMin === null ? 'auto' : String(tzAdjMin);
+    renderTzBar();
+    const startEl = $('#apStart'), endEl = $('#apEnd');
+    if (!startEl || !endEl) return;
+    const dur = readDuration();
+    if (/^\d{2}:\d{2}$/.test(startEl.value) && dur > 0) setEndFromStart();
+    else if (/^\d{2}:\d{2}$/.test(startEl.value) && /^\d{2}:\d{2}$/.test(endEl.value)) setDurationFromEnd();
+    else updateCalcHint();
   }
 
   function typeTabs() {
@@ -3218,7 +3459,12 @@ function openAddSchedule(seed) {
   }
 
   function timesHtml() {
-    return '<label class="lbl">출발 · 소요시간</label>' +
+    return '<label class="lbl">시차 <span class="opt">자동 계산</span></label>' +
+      '<div class="ap-tz">' +
+        '<span class="ap-tz-txt' + (tzAdjMin !== null ? ' manual' : '') + '" id="apTzBar">🕒 출발지·도착지를 고르면 시차를 자동으로 계산해요</span>' +
+        '<select class="ap-tz-sel" id="apTzAdj" aria-label="시차 보정">' + tzAdjOptions() + '</select>' +
+      '</div>' +
+      '<label class="lbl">출발 · 소요시간</label>' +
       '<div class="ap-time-row">' +
         '<input class="field" id="apStart" type="time" value="' + esc(draft.start) + '">' +
         '<div class="ap-dur">' +
@@ -3226,7 +3472,7 @@ function openAddSchedule(seed) {
           '<input class="field" id="apDurM" type="number" inputmode="numeric" min="0" max="59" placeholder="0" value="' + esc(draft.durM) + '"><span>분</span>' +
         '</div>' +
       '</div>' +
-      '<label class="lbl">도착시간 <span class="opt">자동 계산</span></label>' +
+      '<label class="lbl">도착시간 <span class="opt">자동 계산 · 시차 반영</span></label>' +
       '<div class="ap-end-row">' +
         '<input class="field" id="apEnd" type="time">' +
         '<span class="ap-daytag" id="apEndTag" style="display:none">+1일</span>' +
@@ -3368,9 +3614,13 @@ function openAddSchedule(seed) {
         if (pick && this.value.trim() !== pick.inputText) {
           if (which === 'from') fromPick = null; else toPick = null;
           setEndpointStatus(which);
+          tzAdjMin = null;
+          refreshTzAndTimes();
         }
         clearEndpointResults(which);
         scheduleEndpointSearch(which);
+        /* 이름만 입력해도 시간대를 알 수 있으면 시차를 바로 보여 줍니다. */
+        renderTzBar();
       });
       input.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') {
@@ -3387,10 +3637,17 @@ function openAddSchedule(seed) {
         if (which === 'from' ? fromPick : toPick) return;
         const a = exactAirport(this.value);
         if (a) applyPick(which, airportPick(a));
+        else refreshTzAndTimes();
       });
     });
     setEndpointStatus('from');
     setEndpointStatus('to');
+    const tzSel = $('#apTzAdj');
+    if (tzSel) tzSel.addEventListener('change', function () {
+      tzAdjMin = this.value === 'auto' ? null : Number(this.value);
+      refreshTzAndTimes();
+    });
+    renderTzBar();
     setEndFromStart();
     updateCalcHint();
   }
@@ -3500,6 +3757,15 @@ function openAddSchedule(seed) {
     }
     item.from = fromPick ? fromPick.inputText : ($('#apFrom') && $('#apFrom').value || '').trim();
     item.to = toPick ? toPick.inputText : ($('#apTo') && $('#apTo').value || '').trim();
+    /* 목록에서 고르지 않았어도 공항 코드·이름이 정확하면 좌표와 시간대를 채웁니다. */
+    if (!fromPick) {
+      const a = exactAirport(item.from);
+      if (a) { fromPick = airportPick(a); item.from = fromPick.inputText; }
+    }
+    if (!toPick) {
+      const a = exactAirport(item.to);
+      if (a) { toPick = airportPick(a); item.to = toPick.inputText; }
+    }
     if (fromPick) {
       item.fromLat = Number(fromPick.lat) || 0;
       item.fromLng = Number(fromPick.lng) || 0;
@@ -3515,19 +3781,24 @@ function openAddSchedule(seed) {
       item.toCode = String(toPick.code || '');
     }
     item.name = title;
+    /* 시차(분)와 출발·도착 시간대 — 타임라인 카드와 다시 열었을 때도 그대로 씁니다. */
+    const tzi = tzInfo();
+    item.fromTz = tzi.fromTz || '';
+    item.toTz = tzi.toTz || '';
+    item.tzDiffMin = (tzi.known || tzi.manual) ? tzi.diff : 0;
 
     let dur = readDuration();
     let end = ($('#apEnd') && $('#apEnd').value) || '';
     let offset = 0;
     if (/^\d{2}:\d{2}$/.test(start)) {
       if (dur > 0) {
-        const r = endFromStartHM(start, dur);
+        const r = endFromStartHM(start, dur, item.tzDiffMin);
         if (r) { end = r.end; offset = r.offset; }
       } else if (/^\d{2}:\d{2}$/.test(end)) {
         const sm = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
         const em = Number(end.slice(0, 2)) * 60 + Number(end.slice(3, 5));
-        dur = em - sm;
-        if (dur < 0) { dur += 1440; offset = 1; }
+        dur = em - sm - (item.tzDiffMin || 0);
+        while (dur < 0) { dur += 1440; offset += 1; }
       }
       item.startTime = start;
       item.durationMin = dur > 0 ? dur : 0;
@@ -4143,6 +4414,7 @@ function boot() {
     isoCode: isoCode,
     emojiFlag: emojiFlag,
     flagSvg: flagSvg,
+    tz: { offset: tzOffsetMin, diff: tzDiffMinutes, text: tzDiffText },
     snapshot: function () {
       const t = trip();
       const total = t.expenses.reduce((s, e) => s + e.amount, 0);
@@ -4161,7 +4433,9 @@ function boot() {
         headerDates: (document.querySelector('#tripDatesTxt') || {}).textContent || '',
         fitBounds: (MapView.map ? (function () { const b = MapView.map.getBounds(); return { n: +b.getNorth().toFixed(4), s: +b.getSouth().toFixed(4), e: +b.getEast().toFixed(4), w: +b.getWest().toFixed(4) }; })() : null),
         moveItems: t.itinerary.filter(function (i) { return i.type === 'flight' || i.type === 'transit'; }).map(function (i) {
-          return { type: i.type, from: i.from, to: i.to, fromLat: i.fromLat, fromLng: i.fromLng, toLat: i.toLat, toLng: i.toLng };
+          return { type: i.type, from: i.from, to: i.to, fromLat: i.fromLat, fromLng: i.fromLng, toLat: i.toLat, toLng: i.toLng,
+            startTime: i.startTime, endTime: i.endTime, durationMin: i.durationMin, endOffset: i.endOffset,
+            fromTz: i.fromTz, toTz: i.toTz, tzDiffMin: i.tzDiffMin };
         }),
         routes: document.querySelectorAll('.leaflet-overlay-pane path[stroke-dasharray]').length + document.querySelectorAll('#fbSvg polyline').length,
         expenses: { total: total, byCat: byCat, count: t.expenses.length },
