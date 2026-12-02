@@ -1113,11 +1113,12 @@ async function fillFromWiki(center, add, radius) {
     if (!res.ok) return;
     const data = await res.json();
     const list = (data && data.query && data.query.geosearch) || [];
-    const skip = /(대학교|대학|고등학교|초등학교|중학교|병원|의원|공항$|터미널$|정류장$|정거장$|시청$|구청$|법원$|경찰|소방|지하철|동음이의)/;
+    const skip = /(대학교|대학|고등학교|초등학교|중학교|병원|의원|역$|驛$|공항$|터미널$|정류장$|정거장$|시청$|구청$|법원$|경찰|소방|지하철|동음이의|우체국|파출소|주민센터|아파트|빌라|오피스텔|휴티스|YMCA|교회$)/;
     const base = normKey(center.name);
     const picked = list.filter(function (g) {
-      const nm = String(g.title || '').trim();
+      const nm = String(g.title || '').trim().replace(/\s*\(.*?\)\s*$/, '');
       if (!nm || skip.test(nm)) return false;
+      if (/주$/.test(nm) && nm.length >= 3 && nm.indexOf('제주') !== 0) return false;
       const k = normKey(nm);
       /* 도시 문서 자체(예: '타이난시')는 명소가 아니므로 제외 */
       if (k === base) return false;
@@ -1134,14 +1135,16 @@ async function fillFromWiki(center, add, radius) {
     console.warn('위키백과 명소를 불러오지 못했어요', e);
   }
 }
+let overpassDown = false;
 async function fillFromOverpass(center, add) {
+  if (overpassDown) return;
   try {
     const lat = Number(center.lat), lng = Number(center.lng);
     const q = '[out:json][timeout:15];(node(around:9000,' + lat + ',' + lng + ')[tourism~"^(attraction|museum|viewpoint|zoo|theme_park)$"][name];' +
       'way(around:9000,' + lat + ',' + lng + ')[tourism~"^(attraction|museum|viewpoint|zoo|theme_park)$"][name];);out center 25;';
     const res = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q),
       { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
-    if (!res.ok) return;
+    if (!res.ok) { overpassDown = true; return; }
     const data = await res.json();
     (data.elements || []).forEach(function (el) {
       const tags = el.tags || {};
@@ -1151,7 +1154,8 @@ async function fillFromOverpass(center, add) {
       add(nm, guessCat(nm), la, ln, tags.tourism === 'museum' ? '지도에서 찾은 박물관' : '지도에서 찾은 명소');
     });
   } catch (e) {
-    console.warn('OpenStreetMap 명소를 불러오지 못했어요', e);
+    /* Overpass는 막히거나 느릴 때가 있어, 한 번 실패하면 이번 실행에서는 건너뜁니다. */
+    overpassDown = true;
   }
 }
 function fillGenericSpots(center, add) {
