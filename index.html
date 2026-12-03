@@ -419,6 +419,31 @@
   .mv-loc.on{background:#EEF4FF; color:#2B6FD6;}
   .mv-loc.on svg{color:#2B6FD6;}
   .mv-addr{font-size:10.5px; color:#98A2AE; margin-top:3px; line-height:1.4; word-break:keep-all;}
+  .mv-flight{font-size:10.5px; font-weight:700; color:#5A6572; background:#F2F4F6; padding:2px 6px; border-radius:6px;}
+  .mv-via{color:#B4690E; background:#FFF4E5; padding:1px 5px; border-radius:6px; font-weight:750;}
+  .mv-legs{margin-top:6px; display:flex; flex-direction:column; gap:4px;}
+  .mv-leg{display:flex; align-items:center; gap:4px; flex-wrap:wrap; font-size:10.5px; color:#4E5968; font-weight:650; line-height:1.35;}
+  .mv-leg-k{font-size:9.5px; font-weight:800; color:#8B95A1; background:#F2F4F6; padding:1px 4px; border-radius:4px; flex:0 0 auto;}
+  .mv-leg-t{font-weight:800; color:#333D4B; font-variant-numeric:tabular-nums;}
+  .mv-leg-c{font-weight:800; color:#2B6FD6; background:#EEF4FF; padding:1px 4px; border-radius:4px; font-size:9.5px;}
+  .mv-leg-d{color:#8B95A1; font-weight:700;}
+  .mv-leg i{font-style:normal; color:#B0B8C1;}
+  .mv-wait{display:flex; align-items:center; gap:5px; flex-wrap:wrap; align-self:flex-start; font-size:10.5px; font-weight:800; color:#8A6A15; background:#FFF8E7; border:1px solid #F3E4BF; border-radius:7px; padding:3px 7px;}
+  .mv-wait-t{font-weight:700; color:#A08442; font-variant-numeric:tabular-nums;}
+  /* 좁은 화면(320px): 경유 카드가 여러 줄로 흐트러지지 않게 촘촘히 */
+  @media (max-width: 360px){
+    .stop.mv{padding:11px 8px 11px 10px; gap:9px;}
+    .stop.mv .num{width:24px;height:24px;font-size:11px;}
+    .mv-times{gap:4px;}
+    .mv-dur, .mv-flight, .mv-tz{font-size:9.5px; padding:1.5px 5px;}
+    .mv-day{font-size:9px; padding:1.5px 4px;}
+    .mv-route{font-size:10.5px; gap:3px; margin-top:3px;}
+    .mv-loc{gap:2px;}
+    .mv-leg{font-size:10px; gap:3px;}
+    .mv-leg-k, .mv-leg-c{font-size:9px; padding:1px 3px;}
+    .mv-wait{font-size:9.5px; padding:2px 6px; gap:4px;}
+    .mv-code{font-size:10px;}
+  }
   .gap-row{height:9px;}
 
   /* ---------- recommend ---------- */
@@ -522,6 +547,21 @@
     overscroll-behavior:contain;
   }
   .lbl{display:block; font-size:12.5px; font-weight:700; color:#4E5968; margin:16px 2px 7px;}
+  /* 직항 | 경유 선택 */
+  .stops-seg{display:grid; grid-template-columns:1fr 1fr; gap:5px; background:#F2F4F6; border-radius:12px; padding:4px; margin:2px 0 2px;}
+  .stops-seg button{appearance:none; -webkit-appearance:none; border:0; background:transparent; border-radius:9px; padding:10px 6px; font-size:13.5px; font-weight:700; color:#8B95A1; font-family:inherit; line-height:1.15; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; width:100%;}
+  .stops-seg button.on{background:#fff; color:#191F28; font-weight:800; box-shadow:0 1px 3px rgba(0,0,0,.12);}
+  .stops-seg button.on.via{color:#B4690E; box-shadow:0 1px 3px rgba(180,105,14,.2);}
+  .lay-box{margin-top:10px; border:1px solid #E3EAF3; background:#F8FAFD; border-radius:13px; padding:8px 11px 10px;}
+  .lay-box.wait{background:#FFFBF1; border-color:#F3E4BF;}
+  .lay-box .lbl{margin-top:10px;}
+  .lay-box .lbl:first-child, .lay-box .lay-head + .lbl{margin-top:4px;}
+  .lay-head{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; font-size:12.5px; font-weight:800; color:#333D4B; margin:2px 0 0;}
+  .lay-head span{font-size:11px; font-weight:600; color:#8B95A1;}
+  .lay-box .hint{margin:6px 0 0;}
+  .lay-sum{margin-top:10px; padding:10px 12px; border-radius:12px; background:#EEF4FF; border:1px solid #DCE7FB;}
+  .lay-sum .ls1{font-size:12.5px; font-weight:800; color:#1B4E9B; line-height:1.45; word-break:keep-all;}
+  .lay-sum .ls2{font-size:11px; font-weight:700; color:#5A78A8; margin-top:3px; font-variant-numeric:tabular-nums; word-break:keep-all;}
   .lbl:first-child{margin-top:6px;}
   .field{
     width:100%; height:48px; border-radius:12px; border:1px solid var(--line2);
@@ -760,6 +800,10 @@ function durText(min) {
   if (h && r) return h + '시간 ' + r + '분';
   return h ? h + '시간' : r + '분';
 }
+/* "HH:MM" 검사·분 변환·분→"HH:MM" (경유 시간 계산용) */
+function hmValid(v) { return /^\d{2}:\d{2}$/.test(String(v || '')) ? String(v).slice(0, 5) : ''; }
+function hmToMin(v) { const s = hmValid(v); return s ? (Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5))) : null; }
+function minToHM(m) { const n = ((Math.round(Number(m) || 0) % 1440) + 1440) % 1440; return pad2(Math.floor(n / 60)) + ':' + pad2(n % 60); }
 /* 출발 시각 + 소요 분 + 시차(분) → 도착지 현지 시각. 자정을 넘기면 offset(+1·-1일)도 계산 */
 function endFromStartHM(start, dur, tzDiff) {
   const p = String(start || '').split(':');
@@ -1454,6 +1498,59 @@ function makeCity(name, lat, lng, zoom, attractions) {
     attractions: attractions || []
   };
 }
+/* =====================================================================
+   경유(레이오버) — 저장·불러오기·백업에서 손실 없이 보존
+   ===================================================================== */
+const MAX_LAYOVERS = 4;
+/* 경유지의 시간대: 저장값 → 공항 코드 → 국가 → 이름 순서 */
+function layoverTz(l) {
+  if (!l) return '';
+  if (isValidTz(l.tz)) return String(l.tz);
+  const code = String(l.code || '').toUpperCase();
+  if (code && AIRPORT_TZ[code]) return AIRPORT_TZ[code];
+  const apt = AIRPORTS.find(function (a) { return a.code === code; });
+  if (apt && apt.tz) return apt.tz;
+  const cc = String(l.countryCode || '').toUpperCase();
+  if (cc && isValidTz(COUNTRY_TZ[cc])) return COUNTRY_TZ[cc];
+  return tzFromText(String(l.name || '') + ' ' + String(l.city || ''));
+}
+function normalizeLayoverList(i) {
+  let list = Array.isArray(i.layovers) ? i.layovers : [];
+  /* 예전 형식(viaAirport·viaArrivalTime·layoverMin 등)도 하나의 경유지로 읽어 줍니다. */
+  if (!list.length && (i.viaAirport || i.viaName || i.viaCode || i.viaArrivalTime || i.viaDepartTime || Number(i.layoverMin))) {
+    list = [{
+      code: i.viaCode, name: i.viaAirport || i.viaName, addr: i.viaAddr, lat: i.viaLat, lng: i.viaLng, tz: i.viaTz,
+      arrTime: i.viaArrivalTime, arrOffset: i.viaArrOffset, depTime: i.viaDepartTime, depOffset: i.viaDepOffset,
+      layoverMin: i.layoverMin, inMin: i.seg1Min, flightNo2: i.flightNo2
+    }];
+  }
+  return list.map(function (l) {
+    if (!l || typeof l !== 'object') return null;
+    const code = String(l.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    const name = String(l.name || '').slice(0, 60);
+    const city = String(l.city || '').slice(0, 30);
+    if (!code && !name && !city) return null;
+    const arrTime = hmValid(l.arrTime), depTime = hmValid(l.depTime);
+    let lay = clamp(Math.round(Number(l.layoverMin) || 0), 0, 60 * 48);
+    if (!lay && arrTime && depTime) {
+      const d = (hmToMin(depTime) - hmToMin(arrTime) + 1440) % 1440;
+      if (d > 0) lay = d;
+    }
+    return {
+      code: code, name: name, city: city,
+      lat: Number(l.lat) || 0, lng: Number(l.lng) || 0,
+      addr: String(l.addr || '').slice(0, 120),
+      tz: isValidTz(l.tz) ? String(l.tz).slice(0, 40) : '',
+      countryCode: /^[A-Za-z]{2}$/.test(String(l.countryCode || '')) ? String(l.countryCode).toUpperCase() : '',
+      arrTime: arrTime, arrOffset: clamp(Math.round(Number(l.arrOffset) || 0), -3, 3),
+      depTime: depTime, depOffset: clamp(Math.round(Number(l.depOffset) || 0), -3, 3),
+      layoverMin: lay,
+      inMin: clamp(Math.round(Number(l.inMin) || 0), 0, 60 * 48),
+      flightNo2: String(l.flightNo2 || '').toUpperCase().slice(0, 10)
+    };
+  }).filter(Boolean).slice(0, MAX_LAYOVERS);
+}
+
 function normalizeTrip(t) {
   const code = (t.code && /^[A-Za-z]{2}$/.test(t.code)) ? String(t.code).toUpperCase() : (isoCode(t.country) || '');
   const country = String(t.country || '여행지');
@@ -1536,7 +1633,11 @@ function normalizeTrip(t) {
         startTime: mv === 'place' ? '' : (st || (mv !== 'place' && /^\d{2}:\d{2}$/.test(i.time || '') ? String(i.time).slice(0, 5) : '')),
         durationMin: mv === 'place' ? 0 : Math.max(0, Math.min(60 * 48, parseInt(i.durationMin, 10) || 0)),
         endTime: mv === 'place' ? '' : (/^\d{2}:\d{2}$/.test(i.endTime || '') ? String(i.endTime).slice(0, 5) : ''),
-        endOffset: mv === 'place' ? 0 : clamp(Math.round(Number(i.endOffset) || 0), -3, 3)
+        endOffset: mv === 'place' ? 0 : clamp(Math.round(Number(i.endOffset) || 0), -3, 3),
+        /* 경유: 경유 공항·경유지 도착/출발 시간·대기 시간·1구간 비행시간 */
+        layovers: mv === 'place' ? [] : normalizeLayoverList(i),
+        flightNo2: mv === 'place' ? '' : String(i.flightNo2 || '').toUpperCase().slice(0, 10),
+        lastLegMin: mv === 'place' ? 0 : clamp(Math.round(Number(i.lastLegMin) || 0), 0, 60 * 48)
       };
     }) : [],
     expenses: Array.isArray(t.expenses) ? t.expenses.map((e) => ({
@@ -1557,9 +1658,24 @@ function normalizeTrip(t) {
       const d = tzDiffMinutes(it.fromTz, it.toTz, tripDayWhen(out, it.day));
       if (d !== null) it.tzDiffMin = d;
     }
-    if (it.startTime && it.durationMin > 0 && (it.fromTz || it.toTz)) {
+    if (!it.layovers.length && it.startTime && it.durationMin > 0 && (it.fromTz || it.toTz)) {
       const r = endFromStartHM(it.startTime, it.durationMin, it.tzDiffMin);
       if (r) { it.endTime = r.end; it.endOffset = r.offset; }
+    }
+    /* 경유 항공: 경유지 도착·출발 시간이 비어 있으면 저장된 구간 시간으로 다시 채웁니다. */
+    if (it.layovers.length) {
+      const l0 = it.layovers[0];
+      const when = tripDayWhen(out, it.day);
+      const d1 = (it.fromTz && layoverTz(l0)) ? tzDiffMinutes(it.fromTz, layoverTz(l0), when) : null;
+      if (!l0.arrTime && it.startTime && l0.inMin > 0 && d1 !== null) {
+        const r = endFromStartHM(it.startTime, l0.inMin, d1);
+        if (r) { l0.arrTime = r.end; l0.arrOffset = r.offset; }
+      }
+      if (!l0.depTime && l0.arrTime) {
+        const t = hmToMin(l0.arrTime) + l0.layoverMin;
+        l0.depTime = minToHM(t);
+        l0.depOffset = l0.arrOffset + Math.floor(t / 1440);
+      }
     }
   });
   const dateDays = tripDateDays(out);
@@ -2449,6 +2565,71 @@ function sdChipHtml(it, day) {
   return '<span class="sd-chip' + (sd === 1 ? ' d1' : '') + '">' + subDayLabel(t, sd) + '</span>';
 }
 
+/* 경유 항공 카드: 경로·경유 대기·구간별 시간을 한눈에 */
+function layoverCardHtml(it, day, idx, total) {
+  const l = it.layovers[0];
+  const s = layoverSummary(it);
+  const viaBadge = aptShort(l.name, l.code, l.city);
+  const viaLabel = (String(l.city || '').trim() || String(l.name || '').replace(/\s*국제?공항$/, '').trim() || viaBadge.replace(/\(.*$/, '') || '경유지');
+  const fromC = hasMoveCoord(it, 'from'), toC = hasMoveCoord(it, 'to');
+  const fromName = it.fromName || it.from || '';
+  const toName = it.toName || it.to || '';
+  function locChip(which, txt) {
+    if (!txt) return '';
+    const has = which === 'from' ? fromC : toC;
+    if (!has) return '<span>' + esc(txt) + '</span>';
+    return '<button class="mv-loc" data-act="focusMove" data-id="' + it.id + '" data-which="' + which + '" aria-label="' + esc(txt) + ' 지도에서 보기">' + ICON.pin + esc(txt) + '</button>';
+  }
+  const times = [];
+  if (it.startTime) times.push('<span class="stop-time">' + esc(it.startTime) + '</span>');
+  if (it.startTime && it.endTime) times.push('<span class="mv-arrow">→</span>');
+  if (it.endTime) times.push('<span class="stop-time">' + esc(it.endTime) + '</span>');
+  if (Number(it.endOffset)) times.push('<span class="mv-day">' + dayOffsetText(it.endOffset) + '</span>');
+  if (s.total) times.push('<span class="mv-dur">총 ' + durText(s.total) + '</span>');
+  if (s.flight && s.wait) times.push('<span class="mv-flight">비행 ' + durText(s.flight) + '</span>');
+  if (Number(it.tzDiffMin)) times.push('<span class="mv-tz">시차 ' + tzDiffText(it.tzDiffMin) + '</span>');
+  const route = '<div class="mv-route">' +
+    (fromName ? locChip('from', aptShort(fromName, it.fromCode)) : '<span>출발지</span>') +
+    '<i>→</i><span class="mv-via">' + esc(viaBadge) + ' 경유</span><i>→</i>' +
+    (toName ? locChip('to', aptShort(toName, it.toCode)) : '<span>도착지</span>') + '</div>';
+  const legLines = [];
+  if (l.arrTime) {
+    legLines.push('<div class="mv-leg"><span class="mv-leg-k">1구간</span>' +
+      (it.startTime ? '<span class="mv-leg-t">' + esc(it.startTime) + '</span>' : '') +
+      '<span class="mv-leg-c">' + esc(it.fromCode || '출발') + '</span>' +
+      '<i>→</i><span class="mv-leg-t">' + esc(l.arrTime) + '</span>' +
+      '<span class="mv-leg-c">' + esc(l.code || '경유') + '</span>' +
+      (Number(l.arrOffset) ? '<span class="mv-day">' + dayOffsetText(l.arrOffset) + '</span>' : '') +
+      (s.seg1 ? '<span class="mv-leg-d">' + durText(s.seg1) + '</span>' : '') + '</div>');
+    legLines.push('<div class="mv-wait">🛫 ' + esc(viaLabel) + ' 경유 ' + durText(s.wait) +
+      (l.depTime ? '<span class="mv-wait-t">' + esc(l.arrTime) + ' → ' + esc(l.depTime) + '</span>' : '') + '</div>');
+    legLines.push('<div class="mv-leg"><span class="mv-leg-k">2구간</span>' +
+      '<span class="mv-leg-t">' + esc(l.depTime) + '</span>' +
+      '<span class="mv-leg-c">' + esc(l.code || '경유') + '</span>' +
+      '<i>→</i>' + (it.endTime ? '<span class="mv-leg-t">' + esc(it.endTime) + '</span>' : '') +
+      '<span class="mv-leg-c">' + esc(it.toCode || '도착') + '</span>' +
+      (Number(it.endOffset) ? '<span class="mv-day">' + dayOffsetText(it.endOffset) + '</span>' : '') +
+      (s.seg2 ? '<span class="mv-leg-d">' + durText(s.seg2) + '</span>' : '') +
+      (it.flightNo2 ? '<span class="mv-code">' + esc(it.flightNo2) + '</span>' : '') + '</div>');
+  }
+  let addrHtml = '';
+  if (fromC && it.fromAddr) addrHtml += '<div class="mv-addr">출발 · ' + esc(it.fromAddr) + '</div>';
+  if (toC && it.toAddr) addrHtml += '<div class="mv-addr">도착 · ' + esc(it.toAddr) + '</div>';
+  const name = esc(it.airline || '항공편') + (it.flightNo ? '<span class="mv-code">' + esc(it.flightNo) + '</span>' : '');
+  return '<div class="stop mv flight" data-item="' + it.id + '">' +
+    '<div class="num mv-num">✈️</div>' +
+    '<div class="stop-main">' +
+      '<div class="stop-name mv-name">' + name + '</div>' +
+      (times.length || sdChipHtml(it, day) ? '<div class="mv-times">' + sdChipHtml(it, day) + times.join('') + '</div>' : '') +
+      route +
+      (legLines.length ? '<div class="mv-legs">' + legLines.join('') + '</div>' : '') +
+      addrHtml +
+      (it.note ? '<div class="stop-note">' + esc(it.note) + '</div>' : '') +
+    '</div>' +
+    itemActsHtml(it, idx, total) +
+  '</div>';
+}
+
 /* 장소 일정 카드 */
 function placeCardHtml(it, day, pinNo, idx, total) {
   const cat = CATS[it.cat] || CATS['기타'];
@@ -2469,9 +2650,32 @@ function placeCardHtml(it, day, pinNo, idx, total) {
   '</div>';
 }
 
+/* 공항 짧은 표기: '시드니(SYD)' */
+function aptShort(name, code, city) {
+  const cd = String(code || '').toUpperCase();
+  const c = String(city || '').trim();
+  if (cd) {
+    const apt = AIRPORTS.find(function (a) { return a.code === cd; });
+    const label = c || (apt ? apt.city : '');
+    return label ? label + '(' + cd + ')' : cd;
+  }
+  return String(name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+}
+/* 경유 항공편의 비행·대기·총 소요 시간(분) */
+function layoverSummary(it) {
+  const l = (it.layovers && it.layovers[0]) || {};
+  const seg1 = Math.max(0, Math.round(Number(l.inMin) || 0));
+  const seg2 = Math.max(0, Math.round(Number(it.lastLegMin) || 0));
+  const wait = Math.max(0, Math.round(Number(l.layoverMin) || 0));
+  let flight = seg1 + seg2;
+  if (!flight) flight = Math.max(0, Math.round(Number(it.durationMin) || 0));
+  return { seg1: seg1, seg2: seg2, wait: wait, flight: flight, total: flight + wait };
+}
+
 /* 항공·대중교통 일정 카드 (지도 핀 번호를 쓰지 않아 번호가 꼬이지 않습니다) */
 function moveCardHtml(it, day, idx, total) {
   const isF = it.type === 'flight';
+  if (isF && it.layovers && it.layovers.length) return layoverCardHtml(it, day, idx, total);
   const times = [];
   if (it.startTime) times.push('<span class="stop-time">' + esc(it.startTime) + '</span>');
   if (it.startTime && it.endTime) times.push('<span class="mv-arrow">→</span>');
@@ -3120,9 +3324,42 @@ const AIRPORTS = [
   { code: 'KUL', name: '쿠알라룸푸르 국제공항', city: '쿠알라룸푸르', country: '말레이시아', lat: 2.7456, lng: 101.7099,
     addr: '말레이시아 셀랑고르주 스팡', aka: ['kuala lumpur', 'klia', '쿠알라룸푸르'] },
   { code: 'DPS', name: '발리 응우라라이 국제공항', city: '발리', country: '인도네시아', lat: -8.7482, lng: 115.1672,
-    addr: '인도네시아 발리 덴파사르', aka: ['bali', 'denpasar', 'ngurah rai', '발리', '덴파사르'] }
+    addr: '인도네시아 발리 덴파사르', aka: ['bali', 'denpasar', 'ngurah rai', '발리', '덴파사르'] },
+  /* 중국 경유 공항 (호주·동남아 ↔ 한국 환승) */
+  { code: 'SZX', name: '선전 바오안 국제공항', city: '선전', country: '중국', lat: 22.6393, lng: 113.8107,
+    addr: '중국 광둥성 선전시 바오안구', aka: ['shenzhen', 'shenzhen baoan', 'baoan', '선전', '심천', '선전공항', '深圳', '宝安'] },
+  { code: 'CAN', name: '광저우 바이윈 국제공항', city: '광저우', country: '중국', lat: 23.3924, lng: 113.2988,
+    addr: '중국 광둥성 광저우시 바이윈구', aka: ['guangzhou', 'baiyun', '광저우', '바이윈', '广州'] },
+  { code: 'CTU', name: '청두 톈푸 국제공항', city: '청두', country: '중국', lat: 30.3125, lng: 104.4415,
+    addr: '중국 쓰촨성 청두시 젠양시', aka: ['chengdu', 'tianfu', '청두', '톈푸', '成都'] },
+  { code: 'CKG', name: '충칭 장베이 국제공항', city: '충칭', country: '중국', lat: 29.7192, lng: 106.6417,
+    addr: '중국 충칭시 위베이구', aka: ['chongqing', 'jiangbei', '충칭', '장베이', '重庆'] },
+  { code: 'KMG', name: '쿤밍 창수이 국제공항', city: '쿤밍', country: '중국', lat: 25.1019, lng: 102.9292,
+    addr: '중국 윈난성 쿤밍시', aka: ['kunming', 'changshui', '쿤밍', '昆明'] },
+  { code: 'WUH', name: '우한 톈허 국제공항', city: '우한', country: '중국', lat: 30.7838, lng: 114.2081,
+    addr: '중국 후베이성 우한시 황피구', aka: ['wuhan', 'tianhe', '우한', '武汉'] },
+  { code: 'HGH', name: '항저우 샤오산 국제공항', city: '항저우', country: '중국', lat: 30.2295, lng: 120.4344,
+    addr: '중국 저장성 항저우시 샤오산구', aka: ['hangzhou', 'xiaoshan', '항저우', '杭州'] },
+  { code: 'NKG', name: '난징 루커우 국제공항', city: '난징', country: '중국', lat: 31.7420, lng: 118.8620,
+    addr: '중국 장쑤성 난징시 장닝구', aka: ['nanjing', 'lukou', '난징', '南京'] },
+  { code: 'XIY', name: '시안 셴양 국제공항', city: '시안', country: '중국', lat: 34.4471, lng: 108.7516,
+    addr: '중국 산시성 셴양시 웨이청구', aka: ['xian', 'xi an', 'xianyang', '시안', '西安'] },
+  { code: 'TAO', name: '칭다오 자오둥 국제공항', city: '칭다오', country: '중국', lat: 36.3615, lng: 120.0883,
+    addr: '중국 산둥성 칭다오시 자오저우시', aka: ['qingdao', 'jiaodong', '칭다오', '자오둥', '青岛'] },
+  /* 중동 환승 허브 */
+  { code: 'DXB', name: '두바이 국제공항', city: '두바이', country: '아랍에미리트', lat: 25.2532, lng: 55.3657,
+    addr: '아랍에미리트 두바이', aka: ['dubai', 'dxb', '두바이'] },
+  { code: 'DOH', name: '하마드 국제공항', city: '도하', country: '카타르', lat: 25.2731, lng: 51.6081,
+    addr: '카타르 도하', aka: ['doha', 'hamad', '도하', '하마드'] },
+  /* 오세아니아 */
+  { code: 'AKL', name: '오클랜드 공항', city: '오클랜드', country: '뉴질랜드', lat: -37.0082, lng: 174.7850,
+    addr: '뉴질랜드 오클랜드 맹게레', aka: ['auckland', '오클랜드'] },
+  { code: 'BNE', name: '브리즈번 공항', city: '브리즈번', country: '호주', lat: -27.3842, lng: 153.1175,
+    addr: '오스트레일리아 퀸즐랜드주 브리즈번', aka: ['brisbane', '브리즈번'] },
+  { code: 'PER', name: '퍼스 공항', city: '퍼스', country: '호주', lat: -31.9403, lng: 115.9669,
+    addr: '오스트레일리아 웨스턴오스트레일리아주 퍼스', aka: ['perth', '퍼스'] }
 ];
-const AIRPORT_POPULAR = ['ICN', 'GMP', 'PUS', 'CJU', 'FUK', 'NRT', 'HND', 'KIX', 'CTS', 'OKA', 'TPE', 'BKK'];
+const AIRPORT_POPULAR = ['ICN', 'GMP', 'PUS', 'CJU', 'FUK', 'NRT', 'HND', 'KIX', 'CTS', 'OKA', 'TPE', 'BKK', 'SZX', 'HKG', 'SIN', 'DXB'];
 
 /* =====================================================================
    시간대(IANA) — 출발지·도착지 시차 자동 계산
@@ -3145,7 +3382,7 @@ const COUNTRY_TZ = {
   IS: 'Atlantic/Reykjavik', EG: 'Africa/Cairo', ZA: 'Africa/Johannesburg', MA: 'Africa/Casablanca',
   KE: 'Africa/Nairobi', ET: 'Africa/Addis_Ababa'
 };
-/* 내장 공항 40곳의 시간대 (미국·호주처럼 한 나라에 시간대가 여럿인 곳도 정확히) */
+/* 내장 공항의 시간대 (미국·호주처럼 한 나라에 시간대가 여럿인 곳도 정확히) */
 const AIRPORT_TZ = {
   ICN: 'Asia/Seoul', GMP: 'Asia/Seoul', PUS: 'Asia/Seoul', CJU: 'Asia/Seoul', CJJ: 'Asia/Seoul', TAE: 'Asia/Seoul',
   FUK: 'Asia/Tokyo', NRT: 'Asia/Tokyo', HND: 'Asia/Tokyo', KIX: 'Asia/Tokyo', CTS: 'Asia/Tokyo', OKA: 'Asia/Tokyo',
@@ -3156,7 +3393,10 @@ const AIRPORT_TZ = {
   CDG: 'Europe/Paris', ORY: 'Europe/Paris', LHR: 'Europe/London', FCO: 'Europe/Rome', BCN: 'Europe/Madrid', ZRH: 'Europe/Zurich',
   JFK: 'America/New_York', LAX: 'America/Los_Angeles', SFO: 'America/Los_Angeles', GUM: 'Pacific/Guam', HNL: 'Pacific/Honolulu',
   PVG: 'Asia/Shanghai', SHA: 'Asia/Shanghai', PEK: 'Asia/Shanghai',
-  MNL: 'Asia/Manila', CEB: 'Asia/Manila', KUL: 'Asia/Kuala_Lumpur', DPS: 'Asia/Makassar'
+  MNL: 'Asia/Manila', CEB: 'Asia/Manila', KUL: 'Asia/Kuala_Lumpur', DPS: 'Asia/Makassar',
+  SZX: 'Asia/Shanghai', CAN: 'Asia/Shanghai', CTU: 'Asia/Shanghai', CKG: 'Asia/Shanghai', KMG: 'Asia/Shanghai',
+  WUH: 'Asia/Shanghai', HGH: 'Asia/Shanghai', NKG: 'Asia/Shanghai', XIY: 'Asia/Shanghai', TAO: 'Asia/Shanghai',
+  DXB: 'Asia/Dubai', DOH: 'Asia/Qatar', AKL: 'Pacific/Auckland', BNE: 'Australia/Brisbane', PER: 'Australia/Perth'
 };
 AIRPORTS.forEach(function (a) { if (AIRPORT_TZ[a.code]) a.tz = AIRPORT_TZ[a.code]; });
 /* 내장 도시 29곳의 시간대 (같은 나라 안의 다른 시간대를 구분) */
@@ -3338,16 +3578,27 @@ function openAddSchedule(seed) {
     start: /^\d{2}:\d{2}$/.test(seed.startTime || '') ? seed.startTime : '',
     durH: seed.durationMin ? (String(Math.floor(seed.durationMin / 60)) || '') : '',
     durM: seed.durationMin ? (String(seed.durationMin % 60) || '') : '',
-    note: String(seed.note || '')
+    note: String(seed.note || ''),
+    /* 경유 항공 입력값 (직항 ↔ 경유를 오가도 남아 있게) */
+    dur2H: '', dur2M: '', layH: '', layM: '', flightNo2: '', viaDep: '', end1: '', end2: ''
   };
   let endOffset = 0;
   /* 시차 직접 보정값(분). null이면 자동 계산, 숫자면 사용자가 고른 값 */
   let tzAdjMin = null;
 
-  /* 출발·도착 공항/역의 선택 결과 (좌표·주소) — 입력 글자를 고치면 지워집니다 */
-  let fromPick = null, toPick = null;
+  /* 출발·경유·도착 공항/역의 선택 결과 (좌표·주소) — 입력 글자를 고치면 지워집니다 */
+  let fromPick = null, viaPick = null, toPick = null;
+  /* 경유(레이오버) 사용 여부 — 시트 맨 위 직항 | 경유 선택으로 바뀝니다 */
+  let viaOn = !!(seed.via || seed.viaAirport || (Array.isArray(seed.layovers) && seed.layovers.length));
+  let viaText = String(seed.via || seed.viaAirport || '');
+  const pickOf = (which) => which === 'from' ? fromPick : (which === 'via' ? viaPick : toPick);
+  const setPick = (which, p) => { if (which === 'from') fromPick = p; else if (which === 'via') viaPick = p; else toPick = p; };
+  const capOf = (which) => which === 'from' ? 'From' : (which === 'via' ? 'Via' : 'To');
+  const textOf = (which) => which === 'from' ? draft.from : (which === 'via' ? viaText : draft.to);
+  const setTextOf = (which, v) => { if (which === 'from') draft.from = v; else if (which === 'via') viaText = v; else draft.to = v; };
   const epState = {
     from: { airports: [], osm: [], timer: null, osmBusy: false },
+    via: { airports: [], osm: [], timer: null, osmBusy: false },
     to: { airports: [], osm: [], timer: null, osmBusy: false }
   };
 
@@ -3360,38 +3611,38 @@ function openAddSchedule(seed) {
   function readDuration() { return numVal('#apDurH', 48) * 60 + numVal('#apDurM', 59); }
 
   function endpointCoords(which) {
-    const p = which === 'from' ? fromPick : toPick;
+    const p = pickOf(which);
     return p ? '위치 확인됨 · ' + Number(p.lat).toFixed(4) + ', ' + Number(p.lng).toFixed(4) + ' · ' + p.title + (p.addr ? ' ' + p.addr : '') : '';
   }
   function endpointText(which) {
-    const isFrom = which === 'from';
-    const pick = isFrom ? fromPick : toPick;
-    const label = isFrom ? '출발' : '도착';
+    const isFrom = which === 'from', isVia = which === 'via';
+    const pick = pickOf(which);
+    const label = isFrom ? '출발' : (isVia ? '경유' : '도착');
     if (pick) return label + ' · ' + endpointCoords(which);
-    const cur = (isFrom ? draft.from : draft.to) || '';
+    const cur = String(textOf(which) || '');
     if (cur.trim()) return label + ' · 검색 결과에서 공항·역을 고르면 주소와 좌표가 표시돼요';
     return label + ' · ' + (mode === 'flight'
-      ? '공항 이름·도시·IATA 코드로 검색하세요 (예: 인천 ICN)'
+      ? (isVia ? '경유 공항을 검색하세요 (예: 선전 SZX)' : '공항 이름·도시·IATA 코드로 검색하세요 (예: 인천 ICN)')
       : '역·정류장 이름으로 검색하세요 (예: 하카타역)');
   }
   function setEndpointStatus(which) {
-    const cap = which === 'from' ? 'From' : 'To';
+    const cap = capOf(which);
     const el = $('#ap' + cap + 'Status');
     if (!el) return;
-    const pick = which === 'from' ? fromPick : toPick;
+    const pick = pickOf(which);
     el.className = 'ap-status' + (pick ? ' ok' : '');
     el.innerHTML = ICON.pin + '<span>' + esc(endpointText(which)) + '</span>';
   }
 
   function aptRow(a, which, i) {
-    const act = which === 'from' ? 'pickFromAirport' : 'pickToAirport';
+    const act = 'pick' + capOf(which) + 'Airport';
     return '<button class="res-row" data-act="' + act + '" data-i="' + i + '">' +
       '<span class="apt-ico">✈️</span>' +
       '<span class="res-main"><b>' + esc(a.name) + '<span class="code">' + esc(a.code) + '</span></b>' +
       '<small>' + esc(a.city + ' · ' + a.country + ' · ' + a.addr) + '</small></span></button>';
   }
   function osmRow(r, which, i) {
-    const act = which === 'from' ? 'pickFromOsm' : 'pickToOsm';
+    const act = 'pick' + capOf(which) + 'Osm';
     const nm = placeNameFrom(r) || '이름 없는 장소';
     const sub = String(r.display_name || '').replace(/, /g, ' · ').slice(0, 88);
     return '<button class="res-row" data-act="' + act + '" data-i="' + i + '">' +
@@ -3400,8 +3651,7 @@ function openAddSchedule(seed) {
   }
   function fillResults(which, opt) {
     opt = opt || {};
-    const cap = which === 'from' ? 'From' : 'To';
-    const box = $('#ap' + cap + 'Res');
+    const box = $('#ap' + capOf(which) + 'Res');
     if (!box) return;
     const st = epState[which];
     let html = '';
@@ -3416,7 +3666,7 @@ function openAddSchedule(seed) {
   }
 
   async function searchEndpoint(which, force) {
-    const cap = which === 'from' ? 'From' : 'To';
+    const cap = capOf(which);
     const input = $('#ap' + cap);
     if (!input) return;
     const st = epState[which];
@@ -3464,8 +3714,7 @@ function openAddSchedule(seed) {
     st.timer = setTimeout(function () { searchEndpoint(which, false); }, 480);
   }
   function clearEndpointResults(which) {
-    const cap = which === 'from' ? 'From' : 'To';
-    const box = $('#ap' + cap + 'Res');
+    const box = $('#ap' + capOf(which) + 'Res');
     if (box) box.innerHTML = '';
   }
   function airportPick(a) {
@@ -3489,14 +3738,14 @@ function openAddSchedule(seed) {
   }
   function applyPick(which, pick) {
     if (!pick) return;
-    const cap = which === 'from' ? 'From' : 'To';
-    if (which === 'from') { fromPick = pick; draft.from = pick.inputText; }
-    else { toPick = pick; draft.to = pick.inputText; }
+    const cap = capOf(which);
+    setPick(which, pick);
+    setTextOf(which, pick.inputText);
     const input = $('#ap' + cap);
     if (input) input.value = pick.inputText;
     clearEndpointResults(which);
     setEndpointStatus(which);
-    /* 출발지·도착지가 바뀌면 직접 보정은 풀고 새 시간대로 다시 계산합니다. */
+    /* 출발지·경유지·도착지가 바뀌면 직접 보정은 풀고 새 시간대로 다시 계산합니다. */
     tzAdjMin = null;
     refreshTzAndTimes();
   }
@@ -3533,9 +3782,167 @@ function openAddSchedule(seed) {
       autoDiff: autoDiff, diff: manual ? tzAdjMin : autoDiff, known: known, manual: manual
     };
   }
+  /* 경유 3곳(출발·경유·도착)의 시간대와 구간별 시차(분) */
+  function viaOffsets() {
+    const when = tripDayWhen(t, day);
+    const ftz = pickupTz(fromPick) || tzFromText(draft.from);
+    const vtz = pickupTz(viaPick) || tzFromText(viaText);
+    const ttz = pickupTz(toPick) || tzFromText(draft.to);
+    const fo = tzOffsetMin(ftz, when), vo = tzOffsetMin(vtz, when), to = tzOffsetMin(ttz, when);
+    const d1 = (fo !== null && vo !== null) ? vo - fo : null;
+    const d2 = (vo !== null && to !== null) ? to - vo : null;
+    const dAll = (fo !== null && to !== null) ? to - fo : null;
+    return {
+      ftz: ftz, vtz: vtz, ttz: ttz, fo: fo, vo: vo, to: to,
+      d1: d1 === null ? 0 : d1, d2: d2 === null ? 0 : d2, dAll: dAll === null ? 0 : dAll,
+      known1: d1 !== null, known2: d2 !== null, knownAll: dAll !== null
+    };
+  }
+  function segMin(hId, mId, maxH) {
+    const h = numVal('#' + hId, maxH || 48), m = numVal('#' + mId, 59);
+    return h * 60 + m;
+  }
+  function setSeg(hId, mId, min) {
+    const hEl = $('#' + hId), mEl = $('#' + mId);
+    if (!hEl || !mEl) return;
+    hEl.value = min >= 60 ? String(Math.floor(min / 60)) : '';
+    mEl.value = min % 60 ? String(min % 60) : '';
+  }
+  /* 도착 시각·소요시간·시차에서 비행시간을 거꾸로 계산 (0~1439분) */
+  function deriveDur(startC, arrC, tzd) {
+    let d = arrC - startC - (tzd || 0);
+    d = ((d % 1440) + 1440) % 1440;
+    return d;
+  }
+  /* 경유지 짧은 이름: '선전' */
+  function viaShortName() {
+    const p = pickOf('via');
+    if (p) {
+      const a = p.code ? AIRPORTS.find(function (x) { return x.code === p.code; }) : null;
+      return (a && a.city) || String(p.title || '').replace(/\s*\(.*$/, '') || '경유지';
+    }
+    const a = exactAirport(viaText);
+    return a ? a.city : (viaText ? String(viaText).replace(/\s*\(.*$/, '') : '경유지');
+  }
+  function tzChainText(o) {
+    const oo = o || viaOffsets();
+    const codeOf = function (which, fallback) {
+      const p = pickOf(which);
+      if (p && p.code) return p.code;
+      const a = exactAirport(textOf(which));
+      return (a && a.code) || fallback;
+    };
+    const seg = function (code, off) { return code + (off !== null && off !== undefined ? ' ' + utcOffsetText(off) : ''); };
+    return seg(codeOf('from', '출발지'), oo.fo) + ' → ' + seg(codeOf('via', '경유지'), oo.vo) + ' → ' + seg(codeOf('to', '도착지'), oo.to);
+  }
+
+  let viaCalc = null;
+  /* 1구간 → 경유 대기 → 2구간 시간을 계산해 입력칸에 다시 씁니다. dirty = 방금 고친 칸 */
+  function recalcVia(dirty) {
+    const g = (id) => $('#' + id);
+    if (!g('apViaDep') || !g('apEnd2')) return viaCalc;
+    const o = viaOffsets();
+    const startC = hmToMin(g('apStart').value);
+    let arrC = hmToMin(g('apEnd').value);
+    let dur1 = segMin('apDurH', 'apDurM');
+    let arrOff = 0;
+
+    /* 1구간: 출발+비행시간 → 경유 도착, 도착을 직접 고치면 비행시간을 다시 계산 */
+    if (dirty === 'arr' && startC !== null && arrC !== null) {
+      const d = deriveDur(startC, arrC, o.d1);
+      if (d > 0) { dur1 = d; setSeg('apDurH', 'apDurM', d); }
+      arrOff = Math.floor((startC + dur1 + o.d1) / 1440);
+    } else if (startC !== null && dur1 > 0) {
+      const r = endFromStartHM(minToHM(startC), dur1, o.d1);
+      if (r) { arrC = hmToMin(r.end); arrOff = r.offset; g('apEnd').value = r.end; }
+    } else if (startC !== null && arrC !== null) {
+      const d = deriveDur(startC, arrC, o.d1);
+      dur1 = d;
+      if (d > 0) setSeg('apDurH', 'apDurM', d);
+      arrOff = Math.floor((startC + d + o.d1) / 1440);
+    }
+
+    /* 경유 대기: 2구간 출발을 고치면 대기시간을, 대기시간을 고치면 출발시간을 맞춥니다 */
+    let depC = hmToMin(g('apViaDep').value);
+    let wait = segMin('apLayH', 'apLayM', 72);
+    let depOff = 0;
+    if (dirty === 'dep' && arrC !== null && depC !== null) {
+      wait = ((depC - arrC) % 1440 + 1440) % 1440;
+      setSeg('apLayH', 'apLayM', wait);
+      depOff = arrOff + Math.floor((arrC + wait) / 1440);
+    } else if (arrC !== null) {
+      const total = arrC + wait;
+      depC = total % 1440;
+      depOff = arrOff + Math.floor(total / 1440);
+      g('apViaDep').value = minToHM(depC);
+    } else {
+      depC = null; depOff = 0;
+    }
+
+    /* 2구간: 경유 출발+비행시간 → 최종 도착(+1일/+2일), 도착을 직접 고치면 비행시간을 다시 계산 */
+    let dur2 = segMin('apDur2H', 'apDur2M');
+    let end2C = hmToMin(g('apEnd2').value);
+    let finalOff = 0;
+    if (dirty === 'end2' && depC !== null && end2C !== null) {
+      const d = deriveDur(depC, end2C, o.d2);
+      if (d > 0) { dur2 = d; setSeg('apDur2H', 'apDur2M', d); }
+      finalOff = depOff + Math.floor((depC + dur2 + o.d2) / 1440);
+    } else if (depC !== null && dur2 > 0) {
+      const r = endFromStartHM(minToHM(depC), dur2, o.d2);
+      if (r) { end2C = hmToMin(r.end); finalOff = depOff + r.offset; g('apEnd2').value = r.end; }
+    } else if (depC !== null && end2C !== null) {
+      const d = deriveDur(depC, end2C, o.d2);
+      dur2 = d;
+      if (d > 0) setSeg('apDur2H', 'apDur2M', d);
+      finalOff = depOff + Math.floor((depC + d + o.d2) / 1440);
+    }
+
+    const tagSet = function (id, off, show) {
+      const el = g(id);
+      if (!el) return;
+      const txt = dayOffsetText(off);
+      el.style.display = (show && txt) ? 'inline-flex' : 'none';
+      el.textContent = txt;
+    };
+    tagSet('apEndTag', arrOff, arrC !== null);
+    tagSet('apViaDepTag', depOff, depC !== null);
+    tagSet('apEnd2Tag', finalOff, end2C !== null);
+
+    const flight = (dur1 || 0) + (dur2 || 0);
+    viaCalc = {
+      o: o, start: startC !== null ? minToHM(startC) : '',
+      dur1: dur1, arr: arrC !== null ? minToHM(arrC) : '', arrOff: arrOff,
+      wait: wait, dep: depC !== null ? minToHM(depC) : '', depOff: depOff,
+      dur2: dur2, end2: end2C !== null ? minToHM(end2C) : '', finalOff: finalOff,
+      flight: flight, total: flight + wait
+    };
+
+    /* 시차 줄과 하단 요약 */
+    const vn = g('apViaName');
+    if (vn) vn.textContent = viaShortName() + '에서 환승';
+    const bar = g('apTzBar');
+    if (bar) {
+      bar.textContent = '🕒 ' + tzChainText(o) + (o.knownAll ? ' · 총 시차 ' + (o.dAll ? tzDiffText(o.dAll) : '없음') : '');
+      bar.className = 'ap-tz-txt' + (o.knownAll ? ' ok' : '');
+    }
+    const sum = g('apLaySum');
+    if (sum) {
+      if (viaCalc.arr && viaCalc.dep) {
+        sum.innerHTML = '<div class="ls1">총 소요 ' + durText(viaCalc.total) +
+          ' (비행 ' + durText(viaCalc.flight) + ' · ' + esc(viaShortName()) + ' 경유 ' + durText(viaCalc.wait) + ')</div>' +
+          '<div class="ls2">' + esc(tzChainText(o)) + '</div>';
+      } else {
+        sum.innerHTML = '<div class="ls1">경유 시간을 넣으면 총 소요·경유 대기 시간을 계산해요</div>' +
+          '<div class="ls2">' + esc(tzChainText(o)) + '</div>';
+      }
+    }
+    return viaCalc;
+  }
+
   function renderTzBar() {
     const el = $('#apTzBar');
     if (!el) return;
+    if (viaOn && mode === 'flight') { recalcVia('all'); return; }
     const i = tzInfo();
     let txt = '🕒 ';
     if (i.known) {
@@ -3611,6 +4018,7 @@ function openAddSchedule(seed) {
   function refreshTzAndTimes() {
     const adj = $('#apTzAdj');
     if (adj) adj.value = tzAdjMin === null ? 'auto' : String(tzAdjMin);
+    if (viaOn && mode === 'flight') { recalcVia('all'); return; }
     renderTzBar();
     const startEl = $('#apStart'), endEl = $('#apEnd');
     if (!startEl || !endEl) return;
@@ -3694,6 +4102,7 @@ function openAddSchedule(seed) {
   }
 
   function timesHtml() {
+    if (viaOn && mode === 'flight') return viaTimesHtml();
     return '<label class="lbl">시차 <span class="opt">자동 계산</span></label>' +
       '<div class="ap-tz">' +
         '<span class="ap-tz-txt' + (tzAdjMin !== null ? ' manual' : '') + '" id="apTzBar">🕒 출발지·도착지를 고르면 시차를 자동으로 계산해요</span>' +
@@ -3718,18 +4127,74 @@ function openAddSchedule(seed) {
   function routesHtml() {
     const note = '<p class="hint" id="apRouteHint">출발·도착 공항이나 역을 고르면 입력칸 아래에 주소와 좌표가 표시되고, 지도에 ' + (mode === 'flight' ? '✈️' : '🚆') + ' 마커로 찍혀요.</p>';
     function ep(which) {
-      const isFrom = which === 'from';
-      const cap = isFrom ? 'From' : 'To';
-      const pick = isFrom ? fromPick : toPick;
-      return '<label class="lbl">' + (isFrom ? '출발지' : '도착지') + ' <span class="opt">검색해서 위치 확인</span></label>' +
+      const isFrom = which === 'from', isVia = which === 'via';
+      const cap = capOf(which);
+      const pick = pickOf(which);
+      const label = isFrom ? '출발지' : (isVia ? '경유지' : '도착지');
+      const opt = isVia ? '경유 공항 검색' : '검색해서 위치 확인';
+      const ph = isFrom ? '출발지 (예: 인천 ICN)' : (isVia ? '경유지 (예: 선전 SZX)' : '도착지 (예: 시드니 SYD)');
+      return '<label class="lbl">' + label + ' <span class="opt">' + opt + '</span></label>' +
         '<div class="ap-inrow">' +
-          '<input class="field" id="ap' + cap + '" placeholder="' + (isFrom ? '출발지 (예: 인천 ICN)' : '도착지 (예: 후쿠오카 FUK)') + '" maxlength="40" autocomplete="off" enterkeyhint="search" value="' + esc(isFrom ? draft.from : draft.to) + '">' +
+          '<input class="field" id="ap' + cap + '" placeholder="' + ph + '" maxlength="40" autocomplete="off" enterkeyhint="search" value="' + esc(textOf(which)) + '">' +
           '<button class="ap-search" data-act="search' + cap + '">' + ICON.search + ' 검색</button>' +
         '</div>' +
         '<div class="ap-res" id="ap' + cap + 'Res"></div>' +
         '<div class="ap-status' + (pick ? ' ok' : '') + '" id="ap' + cap + 'Status">' + ICON.pin + '<span>' + esc(endpointText(which)) + '</span></div>';
     }
-    return ep('from') + ep('to') + note;
+    return ep('from') + ((viaOn && mode === 'flight') ? ep('via') : '') + ep('to') + note;
+  }
+
+  /* 경유 항공: 1구간 → 경유 대기 → 2구간 입력과 하단 요약 */
+  function viaTimesHtml() {
+    return '<label class="lbl">시차 <span class="opt">구간별 자동 계산</span></label>' +
+      '<div class="ap-tz"><span class="ap-tz-txt" id="apTzBar">🕒 ' + esc(tzChainText()) + '</span></div>' +
+      '<div class="lay-box">' +
+        '<div class="lay-head">1구간 <span>출발지 → 경유지</span></div>' +
+        '<label class="lbl">출발 · 1구간 비행시간</label>' +
+        '<div class="ap-time-row">' +
+          '<input class="field" id="apStart" type="time" value="' + esc(draft.start) + '">' +
+          '<div class="ap-dur">' +
+            '<input class="field" id="apDurH" type="number" inputmode="numeric" min="0" max="48" placeholder="0" value="' + esc(draft.durH) + '"><span>시간</span>' +
+            '<input class="field" id="apDurM" type="number" inputmode="numeric" min="0" max="59" placeholder="0" value="' + esc(draft.durM) + '"><span>분</span>' +
+          '</div>' +
+        '</div>' +
+        '<label class="lbl">경유지 도착시간 <span class="opt">자동 계산 · 경유지 시차 반영</span></label>' +
+        '<div class="ap-end-row">' +
+          '<input class="field" id="apEnd" type="time" value="' + esc(draft.end1) + '">' +
+          '<span class="ap-daytag" id="apEndTag" style="display:none">+1일</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="lay-box wait">' +
+        '<div class="lay-head">경유 대기 <span id="apViaName">' + esc(viaShortName()) + '에서 환승</span></div>' +
+        '<label class="lbl">경유 대기 시간</label>' +
+        '<div class="ap-dur" style="max-width:190px">' +
+          '<input class="field" id="apLayH" type="number" inputmode="numeric" min="0" max="72" placeholder="0" value="' + esc(draft.layH) + '"><span>시간</span>' +
+          '<input class="field" id="apLayM" type="number" inputmode="numeric" min="0" max="59" placeholder="0" value="' + esc(draft.layM) + '"><span>분</span>' +
+        '</div>' +
+        '<label class="lbl">2구간 출발시간 <span class="opt">경유지 현지 시각</span></label>' +
+        '<div class="ap-end-row">' +
+          '<input class="field" id="apViaDep" type="time" value="' + esc(draft.viaDep) + '">' +
+          '<span class="ap-daytag" id="apViaDepTag" style="display:none"></span>' +
+        '</div>' +
+        '<p class="hint">대기 시간을 넣으면 2구간 출발시간이, 출발시간을 넣으면 대기 시간이 자동으로 맞춰져요.</p>' +
+      '</div>' +
+      '<div class="lay-box">' +
+        '<div class="lay-head">2구간 <span>경유지 → 도착지</span></div>' +
+        '<label class="lbl">2구간 비행시간</label>' +
+        '<div class="ap-dur" style="max-width:190px">' +
+          '<input class="field" id="apDur2H" type="number" inputmode="numeric" min="0" max="48" placeholder="0" value="' + esc(draft.dur2H) + '"><span>시간</span>' +
+          '<input class="field" id="apDur2M" type="number" inputmode="numeric" min="0" max="59" placeholder="0" value="' + esc(draft.dur2M) + '"><span>분</span>' +
+        '</div>' +
+        '<label class="lbl">최종 도착시간 <span class="opt">자동 계산 · 도착지 시차 반영</span></label>' +
+        '<div class="ap-end-row">' +
+          '<input class="field" id="apEnd2" type="time" value="' + esc(draft.end2) + '">' +
+          '<span class="ap-daytag" id="apEnd2Tag" style="display:none">+1일</span>' +
+        '</div>' +
+        '<label class="lbl">2구간 편명 <span class="opt">선택</span></label>' +
+        '<input class="field" id="apFlightNo2" placeholder="예: KE124 (1구간과 같으면 비워두세요)" maxlength="10" autocomplete="off" autocapitalize="characters" value="' + esc(draft.flightNo2) + '">' +
+      '</div>' +
+      '<div class="lay-sum" id="apLaySum"><div class="ls1">경유 시간을 넣으면 총 소요·경유 대기 시간을 계산해요</div></div>' +
+      '<p class="hint" id="apCalcHint"></p>';
   }
 
   function memoHtml() {
@@ -3745,7 +4210,12 @@ function openAddSchedule(seed) {
     const chips = AIRLINES.map(function (a) {
       return '<button class="chip" data-act="airline" data-v="' + esc(a) + '">' + esc(a) + '</button>';
     }).join('');
-    return '<label class="lbl">항공사 · 항공편명</label>' +
+    return '<label class="lbl">직항 · 경유 <span class="opt">경유하면 경유지를 넣어요</span></label>' +
+      '<div class="stops-seg" id="apStops">' +
+        '<button data-act="stops" data-v="0" class="' + (viaOn ? '' : 'on') + '">직항</button>' +
+        '<button data-act="stops" data-v="1" class="' + (viaOn ? 'on via' : '') + '">경유</button>' +
+      '</div>' +
+      '<label class="lbl">항공사 · 항공편명</label>' +
       '<div class="ap-inrow">' +
         '<input class="field" id="apAirline" placeholder="항공사 (예: 대한항공)" maxlength="24" autocomplete="off" value="' + esc(draft.airline) + '">' +
         '<input class="field" id="apFlightNo" placeholder="편명 (예: KE781)" maxlength="10" autocomplete="off" autocapitalize="characters" style="flex:0 0 37%" value="' + esc(draft.flightNo) + '">' +
@@ -3780,10 +4250,19 @@ function openAddSchedule(seed) {
     if (grab('apFlightNo') !== null) draft.flightNo = grab('apFlightNo');
     if (grab('apLine') !== null) draft.line = grab('apLine');
     if (grab('apFrom') !== null) draft.from = grab('apFrom');
+    if (grab('apVia') !== null) viaText = grab('apVia');
     if (grab('apTo') !== null) draft.to = grab('apTo');
     if (grab('apStart') !== null) draft.start = grab('apStart');
     if (grab('apDurH') !== null) draft.durH = grab('apDurH');
     if (grab('apDurM') !== null) draft.durM = grab('apDurM');
+    if (grab('apEnd') !== null) draft.end1 = grab('apEnd');
+    if (grab('apLayH') !== null) draft.layH = grab('apLayH');
+    if (grab('apLayM') !== null) draft.layM = grab('apLayM');
+    if (grab('apViaDep') !== null) draft.viaDep = grab('apViaDep');
+    if (grab('apDur2H') !== null) draft.dur2H = grab('apDur2H');
+    if (grab('apDur2M') !== null) draft.dur2M = grab('apDur2M');
+    if (grab('apEnd2') !== null) draft.end2 = grab('apEnd2');
+    if (grab('apFlightNo2') !== null) draft.flightNo2 = grab('apFlightNo2');
   }
 
   function mount() {
@@ -3827,27 +4306,46 @@ function openAddSchedule(seed) {
     }
     const startEl = $('#apStart');
     if (startEl) {
-      startEl.addEventListener('input', setEndFromStart);
-      startEl.addEventListener('change', setEndFromStart);
+      const onStart = function () { if (viaOn && mode === 'flight') recalcVia('start'); else setEndFromStart(); };
+      startEl.addEventListener('input', onStart);
+      startEl.addEventListener('change', onStart);
     }
-    ['#apDurH', '#apDurM'].forEach(function (sel) {
-      const el = $(sel);
-      if (!el) return;
-      el.addEventListener('input', setEndFromStart);
-      el.addEventListener('change', setEndFromStart);
+    [['#apDurH', '#apDurM', 'dur1'], ['#apDur2H', '#apDur2M', 'dur2'], ['#apLayH', '#apLayM', 'lay']].forEach(function (pair) {
+      pair.slice(0, 2).forEach(function (sel) {
+        const el = $(sel);
+        if (!el) return;
+        el.addEventListener('input', function () {
+          if (viaOn && mode === 'flight') recalcVia(pair[2]); else setEndFromStart();
+        });
+        el.addEventListener('change', function () {
+          if (viaOn && mode === 'flight') recalcVia(pair[2]); else setEndFromStart();
+        });
+      });
     });
     const endEl = $('#apEnd');
-    if (endEl) endEl.addEventListener('change', setDurationFromEnd);
-    ['from', 'to'].forEach(function (which) {
-      const cap = which === 'from' ? 'From' : 'To';
+    if (endEl) endEl.addEventListener('change', function () {
+      if (viaOn && mode === 'flight') recalcVia('arr'); else setDurationFromEnd();
+    });
+    const viaDepEl = $('#apViaDep');
+    if (viaDepEl) {
+      viaDepEl.addEventListener('change', function () { recalcVia('dep'); });
+      viaDepEl.addEventListener('input', function () { recalcVia('dep'); });
+    }
+    const end2El = $('#apEnd2');
+    if (end2El) end2El.addEventListener('change', function () { recalcVia('end2'); });
+    const fno2El = $('#apFlightNo2');
+    if (fno2El) fno2El.addEventListener('input', function () { draft.flightNo2 = this.value; });
+    const endpoints = (viaOn && mode === 'flight') ? ['from', 'via', 'to'] : ['from', 'to'];
+    endpoints.forEach(function (which) {
+      const cap = capOf(which);
       const input = $('#ap' + cap);
       if (!input) return;
       input.addEventListener('input', function () {
-        if (which === 'from') draft.from = this.value; else draft.to = this.value;
-        const pick = which === 'from' ? fromPick : toPick;
+        setTextOf(which, this.value);
+        const pick = pickOf(which);
         /* 글자를 직접 고치면 이전 좌표를 지워 잘못된 위치가 남지 않게 함 */
         if (pick && this.value.trim() !== pick.inputText) {
-          if (which === 'from') fromPick = null; else toPick = null;
+          setPick(which, null);
           setEndpointStatus(which);
           tzAdjMin = null;
           refreshTzAndTimes();
@@ -3869,22 +4367,27 @@ function openAddSchedule(seed) {
         if (!this.value.trim() && box && !box.childNodes.length) searchEndpoint(which, false);
       });
       input.addEventListener('change', function () {
-        if (which === 'from' ? fromPick : toPick) return;
+        if (pickOf(which)) return;
         const a = exactAirport(this.value);
         if (a) applyPick(which, airportPick(a));
         else refreshTzAndTimes();
       });
     });
     setEndpointStatus('from');
+    if (viaOn && mode === 'flight') setEndpointStatus('via');
     setEndpointStatus('to');
     const tzSel = $('#apTzAdj');
     if (tzSel) tzSel.addEventListener('change', function () {
       tzAdjMin = this.value === 'auto' ? null : Number(this.value);
       refreshTzAndTimes();
     });
-    renderTzBar();
-    setEndFromStart();
-    updateCalcHint();
+    if (viaOn && mode === 'flight') {
+      recalcVia('all');
+    } else {
+      renderTzBar();
+      setEndFromStart();
+      updateCalcHint();
+    }
   }
 
   function renderSheet() {
@@ -4028,7 +4531,55 @@ function openAddSchedule(seed) {
     let dur = readDuration();
     let end = ($('#apEnd') && $('#apEnd').value) || '';
     let offset = 0;
-    if (/^\d{2}:\d{2}$/.test(start)) {
+    if (mode === 'flight' && viaOn) {
+      /* 경유 항공: 1구간 → 경유 대기 → 2구간을 계산해 저장합니다. */
+      const vText = String(($('#apVia') && $('#apVia').value) || viaText || '').trim();
+      if (!vText) {
+        hint.className = 'hint err';
+        hint.textContent = '경유지를 입력해 주세요. (예: 선전 SZX)';
+        const vf = $('#apVia');
+        if (vf) { vf.focus(); vf.scrollIntoView({ block: 'center' }); }
+        return;
+      }
+      const viaAptObj = (viaPick && viaPick.code) ? AIRPORTS.find(function (a) { return a.code === viaPick.code; }) : null;
+      const aptOf = exactAirport(vText) || viaAptObj || null;
+      const calc = recalcVia('all') || viaCalc;
+      if (!calc || !calc.arr || !calc.dep || !calc.end2) {
+        hint.className = 'hint err';
+        hint.textContent = '경유 시간을 확인해 주세요. 출발시간과 1·2구간 비행시간을 넣으면 자동으로 계산돼요.';
+        return;
+      }
+      const l0 = {
+        code: aptOf ? aptOf.code : String((viaPick && viaPick.code) || '').toUpperCase(),
+        name: aptOf ? aptOf.name : String((viaPick && viaPick.title) || vText),
+        city: aptOf ? aptOf.city : String((viaPick && viaPick.title) || vText).replace(/\s*\(.*$/, ''),
+        lat: aptOf ? aptOf.lat : Number((viaPick && viaPick.lat) || 0),
+        lng: aptOf ? aptOf.lng : Number((viaPick && viaPick.lng) || 0),
+        addr: aptOf ? aptOf.addr : String((viaPick && viaPick.addr) || ''),
+        tz: aptOf ? (aptOf.tz || AIRPORT_TZ[aptOf.code] || '') : (layoverTz({ code: (viaPick && viaPick.code) || '', tz: (viaPick && viaPick.tz) || '', countryCode: (viaPick && viaPick.countryCode) || '', name: (viaPick && viaPick.title) || vText })),
+        countryCode: aptOf ? isoCode(aptOf.country) : ((viaPick && viaPick.countryCode) || ''),
+        arrTime: calc.arr, arrOffset: calc.arrOff,
+        depTime: calc.dep, depOffset: calc.depOff,
+        layoverMin: calc.wait,
+        inMin: calc.dur1,
+        flightNo2: String(($('#apFlightNo2') && $('#apFlightNo2').value) || '').trim().toUpperCase().replace(/\s+/g, '')
+      };
+      item.startTime = /^\d{2}:\d{2}$/.test(start) ? start : '';
+      item.endTime = calc.end2;
+      item.endOffset = calc.finalOff;
+      item.durationMin = calc.flight;
+      item.tzDiffMin = calc.o.knownAll ? calc.o.dAll : 0;
+      item.seg1Min = calc.dur1;
+      item.lastLegMin = calc.dur2;
+      item.flightNo2 = l0.flightNo2;
+      item.layovers = [l0];
+      /* 예전 형식 필드도 함께 채워 두면 백업·복원이 더 안전합니다. */
+      item.viaAirport = l0.name;
+      item.viaCode = l0.code;
+      item.viaArrivalTime = calc.arr;
+      item.viaDepartTime = calc.dep;
+      item.layoverMin = calc.wait;
+    } else if (/^\d{2}:\d{2}$/.test(start)) {
       if (dur > 0) {
         const r = endFromStartHM(start, dur, item.tzDiffMin);
         if (r) { end = r.end; offset = r.offset; }
@@ -4075,6 +4626,14 @@ function openAddSchedule(seed) {
       renderSheet();
       return;
     }
+    if (act === 'stops') {
+      const want = el.dataset.v === '1';
+      if (want === viaOn) return;
+      captureDraft();
+      viaOn = want;
+      renderSheet();
+      return;
+    }
     if (act === 'airline') {
       const inp = $('#apAirline');
       if (inp) inp.value = el.dataset.v;
@@ -4087,18 +4646,19 @@ function openAddSchedule(seed) {
       $$('#apLines .chip').forEach(function (c) { c.classList.toggle('on', c === el); });
       return;
     }
-    if (act === 'searchFrom' || act === 'searchTo') {
-      const which = act === 'searchFrom' ? 'from' : 'to';
+    const searchActs = { searchFrom: 'from', searchVia: 'via', searchTo: 'to' };
+    if (searchActs[act]) {
+      const which = searchActs[act];
       clearTimeout(epState[which].timer);
       searchEndpoint(which, true);
       return;
     }
-    if (act === 'pickFromAirport' || act === 'pickToAirport') {
-      pickByIndex(act === 'pickFromAirport' ? 'from' : 'to', 'airport', parseInt(el.dataset.i, 10));
-      return;
-    }
-    if (act === 'pickFromOsm' || act === 'pickToOsm') {
-      pickByIndex(act === 'pickFromOsm' ? 'from' : 'to', 'osm', parseInt(el.dataset.i, 10));
+    const pickActs = {
+      pickFromAirport: ['from', 'airport'], pickViaAirport: ['via', 'airport'], pickToAirport: ['to', 'airport'],
+      pickFromOsm: ['from', 'osm'], pickViaOsm: ['via', 'osm'], pickToOsm: ['to', 'osm']
+    };
+    if (pickActs[act]) {
+      pickByIndex(pickActs[act][0], pickActs[act][1], parseInt(el.dataset.i, 10));
       return;
     }
     if (act === 'pickCity') {
