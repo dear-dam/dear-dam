@@ -3623,7 +3623,7 @@ function openAddSchedule(seed) {
     const cur = String(textOf(which) || '');
     if (cur.trim()) return label + ' · 검색 결과에서 공항·역을 고르면 주소와 좌표가 표시돼요';
     return label + ' · ' + (mode === 'flight'
-      ? (isVia ? '경유 공항 이름·도시·IATA 코드로 검색 (예: 선전 SZX)' : '공항 이름·도시·IATA 코드로 검색하세요 (예: 인천 ICN)')
+      ? (isVia ? '공항 이름·도시·IATA 코드로 검색 (예: 선전 SZX)' : '공항 이름·도시·IATA 코드로 검색하세요 (예: 인천 ICN)')
       : '역·정류장 이름으로 검색하세요 (예: 하카타역)');
   }
   function setEndpointStatus(which) {
