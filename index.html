@@ -911,7 +911,13 @@ const PRESETS = [
     { name: '빅토리아 마켓', cat: '맛집', lat: -37.8076, lng: 144.9568, desc: '신선식품과 커피, 기념품까지 있는 대형 시장' },
     { name: '로열 보태닉 가든', cat: '자연', lat: -37.8304, lng: 144.9796, desc: '강변에 이어진 넓은 정원과 호수' },
     { name: '세인트 킬다 비치', cat: '자연', lat: -37.8674, lng: 144.9730, desc: '해질녘 산책과 놀이공원이 있는 해변' },
-    { name: '유레카 스카이덱', cat: '관광', lat: -37.8215, lng: 144.9645, desc: '88층 전망대에서 시내를 한눈에' }
+    { name: '유레카 스카이덱', cat: '관광', lat: -37.8215, lng: 144.9645, desc: '88층 전망대에서 시내를 한눈에' },
+    { name: '피츠로이', cat: '카페', lat: -37.8010, lng: 144.9793, desc: '브런치 카페와 빈티지숍, 벽화 골목이 모인 동네' },
+    { name: '호시어 레인', cat: '관광', lat: -37.8162, lng: 144.9690, desc: '그래피티로 가득한 골목, 사진 찍기 좋은 명소' },
+    { name: '브라이튼 비치 배싱 박스', cat: '관광', lat: -37.9185, lng: 144.9872, desc: '알록달록한 82개의 해변 탈의실' },
+    { name: '빅토리아 주립 도서관', cat: '관광', lat: -37.8096, lng: 144.9646, desc: '돔 열람실이 아름다운 1854년 도서관' },
+    { name: '퀸 빅토리아 마켓', cat: '쇼핑', lat: -37.8073, lng: 144.9574, desc: '150년 전통 시장, 수제 간식과 기념품' },
+    { name: '필립 아일랜드', cat: '자연', lat: -38.5072, lng: 145.1888, desc: '펭귄 퍼레이드와 해변, 멜버른에서 차로 2시간' }
   ]},
   { country: '일본', region: '오키나와', flag: '🇯🇵', lat: 26.2124, lng: 127.6809, zoom: 11, spots: [
     { name: '슈리성', cat: '관광', lat: 26.2170, lng: 127.7194, desc: '류큐 왕국의 성곽 유적, 붉은 성문' },
@@ -2759,7 +2765,7 @@ function openPlaceSearch() {
       if (!r) return;
       Sheet.close();
       setTimeout(function () {
-        openAddSchedule({ name: placeNameFrom(r), cat: '관광', lat: Number(r.lat), lng: Number(r.lon) });
+        openAddSchedule({ name: koDisplayName(r) || placeNameFrom(r), cat: '관광', lat: Number(r.lat), lng: Number(r.lon) });
       }, 180);
     }
   };
@@ -2773,8 +2779,9 @@ function openPlaceSearch() {
     hint.className = 'hint'; hint.textContent = '검색 중…';
     $('#psResults').innerHTML = '';
     try {
-      const vb = viewBoxFor(t);
-      const data = await nominatim('search', { q: q, limit: '8', viewbox: vb, bounded: '0', addressdetails: '0' });
+      /* 해외 장소는 한국어 별칭·자동 번역을 거쳐 찾는다 (예: 필립아일랜드 → Phillip Island) */
+      const cc = { lat: t.lat, lng: t.lng, name: (activeCity(t) || {}).name || t.region, country: t.country };
+      const data = await smartPlaceSearch(q, cc);
       const seen = new Set();
       results = (data || []).filter((r) => {
         if (!r || !r.lat || !r.lon) return false;
@@ -2791,7 +2798,7 @@ function openPlaceSearch() {
       hint.className = 'hint';
       hint.textContent = results.length + '곳을 찾았어요. 담을 곳을 눌러 주세요.';
       $('#psResults').innerHTML = results.map((r, i) => {
-        const nm = placeNameFrom(r);
+        const nm = koDisplayName(r) || placeNameFrom(r);
         const dist = haversine({ lat: t.lat, lng: t.lng }, { lat: Number(r.lat), lng: Number(r.lon) });
         return '<button class="res-row" data-act="pick" data-i="' + i + '">' +
           '<span class="mi" style="width:30px;height:30px;border-radius:9px;background:#F2F4F6;display:grid;place-items:center;color:#6B7684;flex:0 0 auto">' + ICON.pin + '</span>' +
@@ -3415,7 +3422,8 @@ function openAddSchedule(seed) {
 
   function cityCenter() {
     const c = citiesOf(t).find(function (x) { return x.id === cityId; }) || activeCity(t);
-    return c ? { lat: Number(c.lat) || 0, lng: Number(c.lng) || 0, name: c.name } : { lat: t.lat, lng: t.lng, name: t.region };
+    return c ? { lat: Number(c.lat) || 0, lng: Number(c.lng) || 0, name: c.name, country: t.country }
+      : { lat: t.lat, lng: t.lng, name: t.region, country: t.country };
   }
   function cityChipsHtml() {
     return citiesOf(t).map(function (c) {
@@ -3665,15 +3673,15 @@ function openAddSchedule(seed) {
     if (!q) { hint.className = 'hint err'; hint.textContent = '검색할 장소 이름을 입력해 주세요.'; $('#apName').focus(); return; }
     box.innerHTML = '<p class="hint">「' + esc(q) + '」 검색 중…</p>';
     try {
-      const vb = viewBoxAround(cityCenter());
-      const data = await nominatim('search', { q: q, limit: '6', viewbox: vb, bounded: '0', addressdetails: '0' });
-      searchResults = (data || []).filter((r) => r && r.lat && r.lon).slice(0, 6);
+      /* 해외 장소는 한국어 별칭·자동 번역을 거쳐 찾는다 (예: 피츠로이 → Fitzroy) */
+      const list = await smartPlaceSearch(q, cityCenter());
+      searchResults = list.slice(0, 6);
       if (!searchResults.length) {
         box.innerHTML = '<p class="hint err">검색 결과가 없어요. 이름 그대로 추가하면 ' + esc(t.region) + ' 근처에 배치해 드려요.</p>';
         return;
       }
       box.innerHTML = searchResults.map((r, i) => {
-        const nm = placeNameFrom(r);
+        const nm = koDisplayName(r) || placeNameFrom(r);
         const d = haversine({ lat: t.lat, lng: t.lng }, { lat: Number(r.lat), lng: Number(r.lon) });
         return '<button class="res-row" data-act="pickRes" data-i="' + i + '">' +
           '<span class="mi" style="width:30px;height:30px;border-radius:9px;background:#F2F4F6;display:grid;place-items:center;color:#6B7684;flex:0 0 auto">' + ICON.pin + '</span>' +
@@ -3891,7 +3899,7 @@ function openAddSchedule(seed) {
         const r = searchResults[parseInt(el.dataset.i, 10)];
         if (!r) return;
         coords = { lat: Number(r.lat), lng: Number(r.lon) };
-        const nm = placeNameFrom(r);
+        const nm = koDisplayName(r) || placeNameFrom(r);
         coordSource = 'pick';
         pickedName = nm;
         placeName = nm;
@@ -3955,18 +3963,334 @@ function viewBoxAround(center) {
 async function geocodeByName(name, center) {
   try {
     const ce = { lat: Number(center.lat) || 0, lng: Number(center.lng) || 0 };
-    const data = await nominatim('search', { q: name, limit: '6', viewbox: viewBoxAround(ce), bounded: '0', addressdetails: '0' });
-    const list = (data || []).filter((r) => r && r.lat && r.lon);
+    const list = await smartPlaceSearch(name, center);
     let best = null, bestD = Infinity;
     list.forEach((r) => {
       const d = haversine(ce, { lat: Number(r.lat), lng: Number(r.lon) });
       if (d < bestD) { bestD = d; best = r; }
     });
-    if (!best || bestD > 180000) return null;
+    /* 멜버른 근교(그레이트 오션 로드·12사도 ~220km)까지 놓치지 않게 300km */
+    if (!best || bestD > 300000) return null;
     return { lat: Number(best.lat), lng: Number(best.lon) };
   } catch (e) {
     return null;
   }
+}
+
+/* =====================================================================
+   해외 장소 한국어 검색 — 별칭 → Nominatim → 자동 한→영 번역 → Photon
+   Nominatim에는 해외 동네·섬의 한국어 이름이 거의 없어서(피츠로이 → 0건)
+   한국어 입력을 영문 검색어로 바꿔 다시 찾는다.
+   ===================================================================== */
+const PLACE_ALIASES = [
+  /* 멜버른 · 빅토리아 (호주) */
+  ['피츠로이', 'Fitzroy Melbourne'],
+  ['필립아일랜드', 'Phillip Island Victoria'],
+  ['필립섬', 'Phillip Island Victoria'],
+  ['그레이트오션로드', 'Great Ocean Road'],
+  ['오션로드', 'Great Ocean Road'],
+  ['12사도', 'Twelve Apostles Victoria'],
+  ['12사도바위', 'Twelve Apostles Victoria'],
+  ['십이사도', 'Twelve Apostles Victoria'],
+  ['열두사도', 'Twelve Apostles Victoria'],
+  ['브라이튼비치', 'Brighton Bathing Boxes'],
+  ['브라이튼배싱박스', 'Brighton Bathing Boxes'],
+  ['배싱박스', 'Brighton Bathing Boxes'],
+  ['브라이튼비치배싱박스', 'Brighton Bathing Boxes'],
+  ['세인트킬다', 'St Kilda Melbourne'],
+  ['세인트킬다비치', 'St Kilda Beach Melbourne'],
+  ['호시어레인', 'Hosier Lane Melbourne'],
+  ['사우스멜버른마켓', 'South Melbourne Market'],
+  ['사우스멜번마켓', 'South Melbourne Market'],
+  ['퍼핑빌리', 'Puffing Billy Railway'],
+  ['퍼핑빌리기차', 'Puffing Billy Railway'],
+  ['유레카스카이덱', 'Melbourne Skydeck'],
+  ['멜버른스카이덱', 'Melbourne Skydeck'],
+  ['멜번스카이덱', 'Melbourne Skydeck'],
+  ['퀸빅토리아마켓', 'Queen Victoria Market'],
+  ['빅토리아마켓', 'Queen Victoria Market'],
+  ['빅토리아주립도서관', 'State Library of Victoria'],
+  ['멜버른박물관', 'Melbourne Museum'],
+  ['멜번박물관', 'Melbourne Museum'],
+  ['멜버른수족관', 'SEA LIFE Melbourne Aquarium'],
+  ['세인트폴대성당', 'St Paul\'s Cathedral Melbourne'],
+  ['플린더스역', 'Flinders Street Station'],
+  ['플린더스스트리트역', 'Flinders Street Station'],
+  ['멜버른공항', 'Melbourne Airport'],
+  ['야라밸리', 'Yarra Valley'],
+  ['로치아드고지', 'Loch Ard Gorge'],
+  ['그레이트오션워크', 'Great Ocean Walk'],
+  /* 시드니 · 뉴사우스웨일스 (호주) */
+  ['시드니오페라하우스', 'Sydney Opera House'],
+  ['오페라하우스', 'Sydney Opera House'],
+  ['시드니하버브리지', 'Sydney Harbour Bridge'],
+  ['하버브리지', 'Sydney Harbour Bridge'],
+  ['본다이비치', 'Bondi Beach'],
+  ['본다이', 'Bondi Beach'],
+  ['맨리비치', 'Manly Beach'],
+  ['맨리', 'Manly Beach'],
+  ['달링하버', 'Darling Harbour'],
+  ['더록스', 'The Rocks Sydney'],
+  ['로열보태닉가든', 'Royal Botanic Garden Sydney'],
+  ['블루마운틴', 'Blue Mountains NSW'],
+  ['블루마운틴즈', 'Blue Mountains NSW'],
+  ['타롱가주', 'Taronga Zoo'],
+  ['타롱가동물원', 'Taronga Zoo'],
+  ['타롱가', 'Taronga Zoo'],
+  ['루나파크', 'Luna Park Sydney'],
+  ['그레이트배리어리프', 'Great Barrier Reef'],
+  ['울루루', 'Uluru'],
+  ['에어즈록', 'Uluru'],
+  /* 일본 */
+  ['후지산', 'Mount Fuji'],
+  ['도쿄타워', 'Tokyo Tower'],
+  ['도쿄스카이트리', 'Tokyo Skytree'],
+  ['시부야', 'Shibuya'],
+  ['신주쿠', 'Shinjuku'],
+  ['아사쿠사', 'Asakusa'],
+  ['우에노', 'Ueno'],
+  ['긴자', 'Ginza'],
+  ['오다이바', 'Odaiba'],
+  ['센소지', 'Senso-ji'],
+  ['오사카성', 'Osaka Castle'],
+  ['도톤보리', 'Dotonbori'],
+  ['난바', 'Namba'],
+  ['우메다', 'Umeda'],
+  ['신세카이', 'Shinsekai'],
+  ['교토역', 'Kyoto Station'],
+  ['후시미이나리', 'Fushimi Inari Taisha'],
+  ['기요미즈데라', 'Kiyomizu-dera'],
+  ['아라시야마', 'Arashiyama'],
+  ['킨카쿠지', 'Kinkaku-ji'],
+  ['니시키시장', 'Nishiki Market'],
+  ['오도리공원', 'Odori Park'],
+  ['삿포로시계탑', 'Sapporo Clock Tower'],
+  ['오타루운하', 'Otaru Canal'],
+  ['니조시장', 'Nijo Market'],
+  /* 대만 · 태국 · 베트남 · 동남아 */
+  ['타이베이101', 'Taipei 101'],
+  ['지우펀', 'Jiufen'],
+  ['스린야시장', 'Shilin Night Market'],
+  ['시먼딩', 'Ximending'],
+  ['왓아룬', 'Wat Arun'],
+  ['왓포', 'Wat Pho'],
+  ['카오산로드', 'Khao San Road'],
+  ['짜뚜짝', 'Chatuchak Weekend Market'],
+  ['아이콘시암', 'ICONSIAM'],
+  ['미케비치', 'My Khe Beach'],
+  ['호이안', 'Hoi An'],
+  ['하롱베이', 'Ha Long Bay'],
+  ['마리나베이샌즈', 'Marina Bay Sands'],
+  ['센토사', 'Sentosa'],
+  ['가든스바이더베이', 'Gardens by the Bay'],
+  ['페트로나스', 'Petronas Towers'],
+  ['보라보두르', 'Borobudur'],
+  ['보라카이', 'Boracay'],
+  /* 유럽 · 미주 · 오세아니아 */
+  ['에펠탑', 'Eiffel Tower'],
+  ['루브르박물관', 'Louvre Museum'],
+  ['개선문', 'Arc de Triomphe'],
+  ['몽생미셸', 'Mont Saint-Michel'],
+  ['베르사유궁전', 'Palace of Versailles'],
+  ['콜로세움', 'Colosseum'],
+  ['트레비분수', 'Trevi Fountain'],
+  ['사그라다파밀리아', 'Sagrada Familia'],
+  ['구엘공원', 'Park Guell'],
+  ['타워브리지', 'Tower Bridge'],
+  ['빅벤', 'Big Ben'],
+  ['버킹엄궁전', 'Buckingham Palace'],
+  ['대영박물관', 'British Museum'],
+  ['센트럴파크', 'Central Park New York'],
+  ['자유의여신상', 'Statue of Liberty'],
+  ['타임스퀘어', 'Times Square New York'],
+  ['브루클린브리지', 'Brooklyn Bridge'],
+  ['금문교', 'Golden Gate Bridge'],
+  ['할리우드사인', 'Hollywood Sign'],
+  ['그랜드캐년', 'Grand Canyon'],
+  ['마추픽추', 'Machu Picchu'],
+  ['밀퍼드사운드', 'Milford Sound'],
+  ['퀸스타운', 'Queenstown New Zealand'],
+  ['와이키키', 'Waikiki']
+];
+let _placeAliasMap = null;
+function normPlaceKey(s) {
+  return String(s || '').toLowerCase().replace(/[\s\-_,.;:·ㆍ'"`~!?()\[\]{}]/g, '');
+}
+function placeAliasLookup(q) {
+  const key = normPlaceKey(q);
+  if (!key) return '';
+  if (!_placeAliasMap) {
+    _placeAliasMap = {};
+    PLACE_ALIASES.forEach(function (pair) { _placeAliasMap[normPlaceKey(pair[0])] = pair[1]; });
+  }
+  if (_placeAliasMap[key]) return _placeAliasMap[key];
+  /* '멜버른 피츠로이', '피츠로이 거리'처럼 별칭이 들어 있는 경우 — 가장 긴 별칭 */
+  let hitKey = '';
+  Object.keys(_placeAliasMap).forEach(function (k) {
+    if (k.length >= 2 && key.indexOf(k) >= 0 && k.length > hitKey.length) hitKey = k;
+  });
+  return hitKey ? _placeAliasMap[hitKey] : '';
+}
+const CITY_EN = {
+  '멜버른': 'Melbourne', '멜번': 'Melbourne', '시드니': 'Sydney', '브리즈번': 'Brisbane', '퍼스': 'Perth',
+  '골드코스트': 'Gold Coast', '케언스': 'Cairns', '애들레이드': 'Adelaide', '호바트': 'Hobart', '다윈': 'Darwin',
+  '오클랜드': 'Auckland', '퀸스타운': 'Queenstown', '크라이스트처치': 'Christchurch', '웰링턴': 'Wellington',
+  '후쿠오카': 'Fukuoka', '도쿄': 'Tokyo', '오사카': 'Osaka', '교토': 'Kyoto', '삿포로': 'Sapporo',
+  '오키나와': 'Okinawa', '나고야': 'Nagoya', '요코하마': 'Yokohama', '고베': 'Kobe', '나가사키': 'Nagasaki',
+  '타이베이': 'Taipei', '가오슝': 'Kaohsiung', '타이중': 'Taichung',
+  '방콕': 'Bangkok', '치앙마이': 'Chiang Mai', '푸켓': 'Phuket', '파타야': 'Pattaya',
+  '다낭': 'Da Nang', '나트랑': 'Nha Trang', '하노이': 'Hanoi', '호치민': 'Ho Chi Minh City', '호이안': 'Hoi An',
+  '싱가포르': 'Singapore', '쿠알라룸푸르': 'Kuala Lumpur', '코타키나발루': 'Kota Kinabalu', '세부': 'Cebu', '보라카이': 'Boracay',
+  '발리': 'Bali', '덴파사르': 'Denpasar', '자카르타': 'Jakarta', '마닐라': 'Manila',
+  '홍콩': 'Hong Kong', '마카오': 'Macau', '상하이': 'Shanghai', '베이징': 'Beijing', '칭다오': 'Qingdao',
+  '파리': 'Paris', '런던': 'London', '로마': 'Rome', '밀라노': 'Milan', '베네치아': 'Venice', '피렌체': 'Florence',
+  '바르셀로나': 'Barcelona', '마드리드': 'Madrid', '리스본': 'Lisbon', '프라하': 'Prague', '비엔나': 'Vienna', '빈': 'Vienna',
+  '암스테르담': 'Amsterdam', '베를린': 'Berlin', '뮌헨': 'Munich', '프랑크푸르트': 'Frankfurt', '취리히': 'Zurich',
+  '이스탄불': 'Istanbul', '아테네': 'Athens', '부다페스트': 'Budapest', '바르샤바': 'Warsaw', '헬싱키': 'Helsinki',
+  '뉴욕': 'New York', '로스앤젤레스': 'Los Angeles', '샌프란시스코': 'San Francisco', '시애틀': 'Seattle', '시카고': 'Chicago',
+  '보스턴': 'Boston', '워싱턴': 'Washington', '라스베가스': 'Las Vegas', '호놀룰루': 'Honolulu', '하와이': 'Hawaii',
+  '밴쿠버': 'Vancouver', '토론토': 'Toronto', '몬트리올': 'Montreal',
+  '두바이': 'Dubai', '아부다비': 'Abu Dhabi', '도하': 'Doha', '텔아비브': 'Tel Aviv',
+  '괌': 'Guam', '사이판': 'Saipan', '하노이시': 'Hanoi', '제주': 'Jeju', '서울': 'Seoul', '부산': 'Busan'
+};
+const COUNTRY_EN = {
+  '호주': 'Australia', '오스트레일리아': 'Australia', '뉴질랜드': 'New Zealand', '일본': 'Japan', '중국': 'China',
+  '대만': 'Taiwan', '홍콩': 'Hong Kong', '마카오': 'Macau', '태국': 'Thailand', '베트남': 'Vietnam',
+  '싱가포르': 'Singapore', '말레이시아': 'Malaysia', '필리핀': 'Philippines', '인도네시아': 'Indonesia',
+  '프랑스': 'France', '영국': 'United Kingdom', '독일': 'Germany', '이탈리아': 'Italy', '스페인': 'Spain',
+  '포르투갈': 'Portugal', '네덜란드': 'Netherlands', '체코': 'Czech Republic', '오스트리아': 'Austria',
+  '스위스': 'Switzerland', '그리스': 'Greece', '터키': 'Türkiye', '튀르키예': 'Türkiye', '헝가리': 'Hungary',
+  '크로아티아': 'Croatia', '미국': 'United States', '캐나다': 'Canada', '멕시코': 'Mexico', '브라질': 'Brazil',
+  '아르헨티나': 'Argentina', '페루': 'Peru', '칠레': 'Chile', '이집트': 'Egypt', '모로코': 'Morocco',
+  '아랍에미리트': 'United Arab Emirates', '카타르': 'Qatar', '이스라엘': 'Israel', '인도': 'India', '몽골': 'Mongolia',
+  '괌': 'Guam', '사이판': 'Saipan', '피지': 'Fiji', '한국': 'South Korea', '대한민국': 'South Korea'
+};
+function placeContextEn(cityName, countryName) {
+  const city = String(cityName || '').split(/[,、/·|]/).map(function (s) { return s.trim(); }).filter(Boolean)[0] || '';
+  const c = CITY_EN[normPlaceKey(city)] || '';
+  const co = COUNTRY_EN[normPlaceKey(countryName)] || '';
+  if (c && co) return c + ', ' + co;
+  return c || co;
+}
+const translateCache = {};
+async function translateKoToEn(text) {
+  const key = String(text || '').trim();
+  if (!key || !/[가-힣]/.test(key)) return '';
+  if (Object.prototype.hasOwnProperty.call(translateCache, key)) return translateCache[key];
+  let out = '';
+  try {
+    const res = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(key) + '&langpair=ko|en',
+      { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined });
+    if (res.ok) {
+      const data = await res.json();
+      const t = data && data.responseData && data.responseData.translatedText;
+      if (typeof t === 'string' && /[A-Za-z]/.test(t) && !/[가-힣]/.test(t)) out = t.replace(/\s+/g, ' ').trim();
+    }
+  } catch (e) {
+    console.warn('translate', e);
+  }
+  translateCache[key] = out;
+  return out;
+}
+async function osmSearchText(q, ce) {
+  try {
+    const data = await nominatim('search', { q: q, limit: '6', viewbox: viewBoxAround(ce), bounded: '0', addressdetails: '0' });
+    return (data || []).filter(function (r) { return r && r.lat && r.lon; });
+  } catch (e) {
+    console.warn('nominatim', e);
+    return [];
+  }
+}
+async function photonSearchText(q, ce) {
+  try {
+    const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) +
+      '&lat=' + (Number(ce.lat) || 0) + '&lon=' + (Number(ce.lng) || 0) + '&limit=6';
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    return ((data && data.features) || []).map(function (f) {
+      const pr = (f && f.properties) || {};
+      const co = (f && f.geometry && f.geometry.coordinates) || [];
+      if (!co || co.length < 2) return null;
+      const parts = [pr.name, pr.street, pr.city, pr.state, pr.country].filter(function (x, i, a) {
+        return x && a.indexOf(x) === i;
+      });
+      return { lat: String(co[1]), lon: String(co[0]), name: pr.name || pr.street || pr.city || '', display_name: parts.join(', ') };
+    }).filter(Boolean);
+  } catch (e) {
+    console.warn('photon', e);
+    return [];
+  }
+}
+/* 한국어 별칭 → Nominatim(원문) → 한→영 자동 번역 → Photon 순으로 찾는 장소 검색.
+   가까운 결과(300km 이내)를 찾으면 거기서 멈추고, 결과는 현재 도시에서 가까운 순으로 준다. */
+async function smartPlaceSearch(q, center) {
+  const raw = String(q || '').trim();
+  const ce = { lat: Number(center && center.lat) || 0, lng: Number(center && center.lng) || 0 };
+  const cityName = (center && center.name) || '';
+  const countryName = (center && center.country) || '';
+  if (!raw) return [];
+  const hasKo = /[가-힣]/.test(raw);
+  const NEAR = 300000;
+  const results = [];
+  const distOf = function (r) { return haversine(ce, { lat: Number(r.lat), lng: Number(r.lon) }); };
+  const seen = new Set();
+  function push(list, meta) {
+    (list || []).forEach(function (r) {
+      if (!r || !r.lat || !r.lon) return;
+      const lat = Number(r.lat), lon = Number(r.lon);
+      if (!isFinite(lat) || !isFinite(lon)) return;
+      const k = lat.toFixed(4) + ',' + lon.toFixed(4);
+      if (seen.has(k)) return;
+      seen.add(k);
+      results.push(Object.assign({}, r, meta || {}));
+    });
+  }
+  function nearOk() { return results.some(function (r) { return distOf(r) <= NEAR; }); }
+  function finish() {
+    return results.slice().sort(function (a, b) { return distOf(a) - distOf(b); }).slice(0, 8);
+  }
+
+  /* 1단계: 주요 해외 관광지 한국어 별칭 */
+  let en = hasKo ? placeAliasLookup(raw) : '';
+  if (en) {
+    push(await osmSearchText(en, ce), { _ko: raw, _en: en, _translated: true });
+    if (nearOk()) return finish();
+  }
+
+  /* 2단계: 입력 그대로 Nominatim */
+  push(await osmSearchText(raw, ce), { _ko: hasKo ? raw : '', _en: '' });
+  if (nearOk()) return finish();
+
+  /* 3단계: 한→영 자동 번역 후 재검색 (전 세계 모든 한국어 검색어) */
+  if (!en && hasKo) en = await translateKoToEn(raw);
+  if (en) {
+    push(await osmSearchText(en, ce), { _ko: raw, _en: en, _translated: true });
+    if (nearOk()) return finish();
+    const ctx = placeContextEn(cityName, countryName);
+    if (ctx) {
+      const q2 = en + ' ' + ctx;
+      push(await osmSearchText(q2, ce), { _ko: raw, _en: q2, _translated: true });
+      if (nearOk()) return finish();
+    }
+  }
+
+  /* 4단계: Photon 최종 폴백 */
+  const pq = en || raw;
+  push(await photonSearchText(pq, ce), { _ko: hasKo ? raw : '', _en: en, _translated: !!en });
+  if (!nearOk() && en && hasKo) {
+    const ctx2 = placeContextEn(cityName, countryName);
+    if (ctx2) push(await photonSearchText(en + ' ' + ctx2, ce), { _ko: raw, _en: en + ' ' + ctx2, _translated: true });
+  }
+  return finish();
+}
+/* 번역으로 찾은 결과는 사용자가 쓴 한국어 이름을 살리고 영문명을 괄호로 붙임 */
+function koDisplayName(r) {
+  if (!r || !r._ko) return '';
+  const nm = placeNameFrom(r) || r._en || '';
+  if (!nm) return r._ko;
+  if (String(nm).toLowerCase() === String(r._ko).toLowerCase()) return r._ko;
+  return r._ko + ' (' + nm + ')';
 }
 
 /* 좌표를 못 찾았을 때: 도시 중심 근처에 이름 기반으로 흩어 놓기 */
