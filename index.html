@@ -436,6 +436,7 @@
     .stop.mv .num{width:24px;height:24px;font-size:11px;}
     .mv-times{gap:4px;}
     .mv-dur, .mv-flight, .mv-tz{font-size:9.5px; padding:1.5px 5px;}
+    .mv-tz{display:none;}
     .mv-day{font-size:9px; padding:1.5px 4px;}
     .mv-route{font-size:10.5px; gap:3px; margin-top:3px;}
     .mv-loc{gap:2px;}
@@ -3622,7 +3623,7 @@ function openAddSchedule(seed) {
     const cur = String(textOf(which) || '');
     if (cur.trim()) return label + ' · 검색 결과에서 공항·역을 고르면 주소와 좌표가 표시돼요';
     return label + ' · ' + (mode === 'flight'
-      ? (isVia ? '경유 공항을 검색하세요 (예: 선전 SZX)' : '공항 이름·도시·IATA 코드로 검색하세요 (예: 인천 ICN)')
+      ? (isVia ? '경유 공항 이름·도시·IATA 코드로 검색 (예: 선전 SZX)' : '공항 이름·도시·IATA 코드로 검색하세요 (예: 인천 ICN)')
       : '역·정류장 이름으로 검색하세요 (예: 하카타역)');
   }
   function setEndpointStatus(which) {
