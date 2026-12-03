@@ -257,6 +257,34 @@
   .chip.on i{color:rgba(255,255,255,.7);}
   .chip.add{border-style:dashed; color:var(--t2);}
 
+  /* ---------- 첫날(+1일) 합치기: Day 1 = 3/4-3/5 ---------- */
+  .merge-banner{
+    display:flex; align-items:center; gap:9px; margin:10px 0 0; padding:10px 11px;
+    background:#EEF4FF; border:1px solid #D7E5FF; border-radius:13px;
+  }
+  .merge-banner .mb-ico{font-size:16px; flex:0 0 auto; line-height:1;}
+  .merge-banner .mb-txt{min-width:0; flex:1 1 auto; display:block; line-height:1.35;}
+  .merge-banner .mb-txt b{display:block; font-size:12.5px; font-weight:800; color:#1B4E9B; letter-spacing:-0.02em;}
+  .merge-banner .mb-txt small{display:block; font-size:10.5px; color:#5B7DB1; font-weight:600; word-break:keep-all;}
+  .merge-banner .mb-go{
+    flex:0 0 auto; height:32px; padding:0 12px; border-radius:9px; background:#1B7CFC; color:#fff;
+    font-size:12px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap;
+  }
+  .merge-banner .mb-go:active{background:#1666D6;}
+  .sd-chip{
+    display:inline-flex; align-items:center; padding:2px 7px; border-radius:6px;
+    background:#FFF3E8; color:#B9641E; font-size:10.5px; font-weight:800; font-variant-numeric:tabular-nums;
+  }
+  .sd-chip.d1{background:#EAF7F0; color:#0B8A5B;}
+  .opt-card{background:#F7F8FA; border:1px solid #EFF2F6; border-radius:13px; padding:2px 11px; margin-top:12px;}
+  .opt-row{display:flex; align-items:flex-start; gap:9px; padding:9px 0; cursor:pointer;}
+  .opt-row + .opt-row{border-top:1px solid #ECF0F5;}
+  .opt-row input{width:18px; height:18px; margin:1px 0 0; accent-color:#1B7CFC; flex:0 0 auto;}
+  .opt-row span{min-width:0;}
+  .opt-row b{display:block; font-size:12.5px; font-weight:750; color:#2B333B; letter-spacing:-0.02em; line-height:1.35;}
+  .opt-row small{display:block; font-size:10.5px; color:#8B95A1; font-weight:600; margin-top:2px; word-break:keep-all;}
+  .opt-row[hidden]{display:none;}
+
   /* ---------- 일정 추가 ---------- */
   .add-schedule{
     width:100%; height:50px; border-radius:14px; margin:2px 0 0;
@@ -778,14 +806,77 @@ function nightsBetween(a, b) {
   if (!isoDateStr(a) || !isoDateStr(b)) return 0;
   return Math.round((parseYMD(b) - parseYMD(a)) / 86400000);
 }
+const mdText = (iso) => { const p = String(iso || '').split('-'); return (Number(p[1]) || 0) + '/' + (Number(p[2]) || 0); };
+/* Day → 그 Day의 기준 날짜. mergeDay1이면 Day 1이 이틀(3/4-3/5)이라 Day 2부터 하루씩 밀립니다. */
+function tripDayISO(t, day) {
+  if (!t || !t.startDate) return '';
+  const d = Math.max(1, parseInt(day, 10) || 1);
+  const off = (t.mergeDay1 && d >= 2) ? d : d - 1;
+  return addDaysISO(t.startDate, off);
+}
+/* Day 개수에 맞는 마지막 날짜 (Day를 하나 늘릴 때 endDate 계산) */
+function dayEndISO(t, days) {
+  if (!t || !t.startDate) return '';
+  const d = Math.max(1, parseInt(days, 10) || 1);
+  return addDaysISO(t.startDate, t.mergeDay1 ? d : d - 1);
+}
 function tripDateDays(t) {
   if (!t || !t.startDate || !t.endDate) return 0;
-  return Math.max(1, nightsBetween(t.startDate, t.endDate) + 1);
+  const nights = nightsBetween(t.startDate, t.endDate);
+  /* 첫날을 이틀로 묶으면 달력 일수에서 Day 하나가 줄어듭니다 (3/4-3/5 ~ 3/10 = Day 1~6) */
+  if (t.mergeDay1 && nights >= 1) return Math.max(1, nights);
+  return Math.max(1, nights + 1);
 }
 function dayDateLabel(t, day) {
   if (!t || !t.startDate) return '';
-  const p = addDaysISO(t.startDate, day - 1).split('-');
-  return Number(p[1]) + '/' + Number(p[2]);
+  const d = Math.max(1, parseInt(day, 10) || 1);
+  /* 첫날을 이틀로 묶은 경우에만 Day 1을 3/4-3/5 범위로 표시 (하루짜리 여행은 그대로) */
+  const merged = !!t.mergeDay1 && !!t.endDate && nightsBetween(t.startDate, t.endDate) >= 1;
+  if (merged) {
+    if (d === 1) return mdText(t.startDate) + '-' + mdText(addDaysISO(t.startDate, 1));
+    return mdText(addDaysISO(t.startDate, d));
+  }
+  return mdText(addDaysISO(t.startDate, d - 1));
+}
+/* Day 1 안의 두 날짜 칩 라벨 (subDay 0 → 3/4, 1 → 3/5) */
+function subDayLabel(t, sub) {
+  if (!t || !t.startDate) return sub === 1 ? '+1일' : '';
+  return mdText(addDaysISO(t.startDate, Number(sub) === 1 ? 1 : 0));
+}
+/* Day 1에 +1일 도착 항공이 있는지 (원탭 합치기 배너 조건) */
+function hasPlusOneArrival(t) {
+  return !!(t && t.itinerary.some(function (i) {
+    return i.day === 1 && i.type === 'flight' && Number(i.endOffset) >= 1;
+  }));
+}
+/* Day 1 안에서 3/4 일정이 먼저, 그 다음 3/5 일정 — 같은 날짜끼리는 시간 순 */
+function sortDay1Items(t) {
+  if (!t || !t.mergeDay1) return;
+  const day1 = t.itinerary.filter(function (i) { return i.day === 1; });
+  if (day1.length < 2) return;
+  const rest = t.itinerary.filter(function (i) { return i.day !== 1; });
+  day1.sort(function (a, b) {
+    const sa = Number(a.subDay) === 1 ? 1 : 0, sb = Number(b.subDay) === 1 ? 1 : 0;
+    if (sa !== sb) return sa - sb;
+    const ta = a.startTime || a.time || '', tb = b.startTime || b.time || '';
+    if (ta !== tb) {
+      if (!ta) return 1;
+      if (!tb) return -1;
+      return ta < tb ? -1 : 1;
+    }
+    return 0;
+  });
+  t.itinerary.length = 0;
+  day1.forEach(function (i) { t.itinerary.push(i); });
+  rest.forEach(function (i) { t.itinerary.push(i); });
+}
+/* 날짜·일정에서 Day 개수를 다시 셉니다 */
+function recalcDays(t) {
+  if (!t) return 1;
+  const dd = tripDateDays(t);
+  const maxItem = t.itinerary.reduce(function (m, i) { return Math.max(m, Number(i.day) || 1); }, 1);
+  t.days = dd ? Math.max(dd, maxItem, 1) : Math.max(maxItem, 1);
+  return t.days;
 }
 function rangeText(t) {
   if (!t || !t.startDate) return '';
@@ -1402,6 +1493,8 @@ function normalizeTrip(t) {
     zoom: Number(cities[0].zoom) || 12,
     startDate: isoDateStr(t.startDate),
     endDate: isoDateStr(t.endDate),
+    /* 첫날 기내숙박(+1일 도착): Day 1을 3/4-3/5처럼 이틀로 묶는 설정 */
+    mergeDay1: !!t.mergeDay1,
     cities: cities,
     /* attractions는 현재 도시의 목록을 가리키는 별칭입니다. 저장할 때는 cities만 기록합니다. */
     attractions: cities[0].attractions,
@@ -1416,6 +1509,8 @@ function normalizeTrip(t) {
         lat: mv === 'place' ? (Number(i.lat) || 0) : 0,
         lng: mv === 'place' ? (Number(i.lng) || 0) : 0,
         day: Math.max(1, parseInt(i.day, 10) || 1),
+        /* Day 1이 이틀로 묶였을 때 그 일정이 첫째 날(3/4, 0)인지 둘째 날(3/5, 1)인지 */
+        subDay: (parseInt(i.subDay, 10) === 1) ? 1 : 0,
         time: /^\d{2}:\d{2}$/.test(i.time || '') ? String(i.time).slice(0, 5) : '',
         note: i.note ? String(i.note).slice(0, 120) : '',
         airline: String(i.airline || '').slice(0, 24),
@@ -2224,6 +2319,57 @@ function renderBody() {
 }
 
 /* ---------- 일정 ---------- */
+/* 첫날(+1일) 합치기 — Day 1 = 3/4-3/5, 기존 Day 2 일정은 Day 1(3/5)로 */
+function applyMergeDay1(t, moveDay2) {
+  if (!t || !t.startDate) return null;
+  const moved = [];
+  if (moveDay2 !== false) {
+    t.itinerary.forEach(function (i) {
+      if (i.day === 2) { i.day = 1; i.subDay = 1; moved.push(i); }
+    });
+  }
+  t.itinerary.forEach(function (i) { if (i.day >= 3) i.day -= 1; });
+  t.itinerary.forEach(function (i) { if (i.day === 1 && Number(i.subDay) !== 1) i.subDay = 0; });
+  t.mergeDay1 = true;
+  sortDay1Items(t);
+  recalcDays(t);
+  if (state.ui.day > dayCount(t)) state.ui.day = dayCount(t);
+  return moved;
+}
+/* 합치기 해제 — 3/5 일정(Day 1의 subDay 1)은 Day 2로 돌리고 Day를 한 칸씩 밀기 */
+function clearMergeDay1(t) {
+  if (!t) return;
+  t.itinerary.forEach(function (i) { if (i.day >= 2) i.day += 1; });
+  t.itinerary.forEach(function (i) {
+    if (i.day === 1 && Number(i.subDay) === 1) { i.day = 2; i.subDay = 0; }
+  });
+  t.itinerary.forEach(function (i) { i.subDay = 0; });
+  t.mergeDay1 = false;
+  recalcDays(t);
+}
+function doMergeDay1(t) {
+  t = t || trip();
+  if (!t.startDate) { toast('먼저 여행 기간을 정해 주세요'); return; }
+  if (t.mergeDay1) return;
+  const before = t.itinerary.map(function (i) { return { id: i.id, day: i.day, subDay: Number(i.subDay) === 1 ? 1 : 0 }; });
+  const prevDays = t.days, prevEnd = t.endDate;
+  const moved = applyMergeDay1(t, true) || [];
+  save();
+  if (state.ui.tab === 'itinerary') render(); else renderBody();
+  const d1 = dayDateLabel(t, 1);
+  toast('Day 1을 ' + d1 + '로 묶었어요' + (moved.length ? ' · Day 2 일정 ' + moved.length + '개를 ' + subDayLabel(t, 1) + '로 옮겼어요' : ''), '되돌리기', function () {
+    before.forEach(function (b) {
+      const it = t.itinerary.find(function (x) { return x.id === b.id; });
+      if (it) { it.day = b.day; it.subDay = b.subDay; }
+    });
+    t.mergeDay1 = false;
+    t.days = prevDays;
+    t.endDate = prevEnd;
+    save(); render();
+    toast('합치기를 되돌렸어요');
+  });
+}
+
 function itineraryHtml() {
   const t = trip();
   const ac = activeCity(t);
@@ -2249,7 +2395,9 @@ function itineraryHtml() {
   if (!items.length) {
     const dayLabel = 'Day ' + day + (dayDateLabel(t, day) ? ' (' + dayDateLabel(t, day) + ')' : '');
     list = '<div class="empty"><b>' + dayLabel + '은 아직 비어 있어요</b>' +
-      '<div class="tiny">장소 이름만 입력해도 위치를 찾아 지도에 담아 드려요.</div>' +
+      '<div class="tiny">' + (t.mergeDay1 && day === 1
+        ? '3/4 출국 일정과 3/5 현지 첫날 일정을 Day 1 안에 함께 담을 수 있어요.'
+        : '장소 이름만 입력해도 위치를 찾아 지도에 담아 드려요.') + '</div>' +
       '<button class="btn-primary" data-act="openAdd" style="height:46px;font-size:15px">' + ICON.plus + ' 일정 추가</button>' +
       '<div style="height:8px"></div>' +
       '<button class="btn-ghost" data-act="goRecommend">추천 관광지 보기</button></div>';
@@ -2257,7 +2405,7 @@ function itineraryHtml() {
     let pinNo = 0;
     items.forEach((it, idx) => {
       if (!isMoveItem(it) && hasCoords(it)) pinNo++;
-      list += isMoveItem(it) ? moveCardHtml(it, idx, items.length) : placeCardHtml(it, day, pinNo, idx, items.length);
+      list += isMoveItem(it) ? moveCardHtml(it, day, idx, items.length) : placeCardHtml(it, day, pinNo, idx, items.length);
       /* 좌표가 없는 항공·대중교통 구간은 거리 계산 없이 카드 사이만 띄웁니다. */
       if (idx < items.length - 1) {
         const nx = items[idx + 1];
@@ -2267,10 +2415,20 @@ function itineraryHtml() {
     });
   }
 
+  /* 아직 안 묶었는데 Day 1에 +1일 도착 항공이 있으면 원탭 합치기 배너 */
+  const mergeBanner = (!t.mergeDay1 && t.startDate && hasPlusOneArrival(t))
+    ? '<div class="merge-banner">' +
+        '<span class="mb-ico">✈️</span>' +
+        '<span class="mb-txt"><b>+1일 비행이 있어요</b><small>Day 1을 ' + mdText(t.startDate) + '-' + mdText(addDaysISO(t.startDate, 1)) + '로 묶어요</small></span>' +
+        '<button class="mb-go" data-act="mergeDay1">묶기</button>' +
+      '</div>'
+    : '';
+
   return '<div class="sec-head"><h3>' + esc(ac ? ac.name : t.region) + ' 일정</h3><span class="sub">' +
       (moveCount ? '장소 ' + placeCount + ' · 이동 ' + moveCount + ' · ' : '') + n + '일</span></div>' +
     '<button class="add-schedule" data-act="openAdd">' + ICON.plus + ' 일정 추가<small>Day · 장소 · 항공 · 대중교통</small></button>' +
     '<div class="chips" style="margin-top:11px">' + chips.join('') + '</div>' +
+    mergeBanner +
     '<div class="day-list">' + list + '</div>';
 }
 
@@ -2283,6 +2441,14 @@ function itemActsHtml(it, idx, total) {
   '</div>';
 }
 
+/* Day 1이 이틀로 묶였을 때 카드에 붙는 3/4 · 3/5 칩 */
+function sdChipHtml(it, day) {
+  const t = trip();
+  if (!(t && t.mergeDay1 && day === 1 && t.startDate)) return '';
+  const sd = Number(it.subDay) === 1 ? 1 : 0;
+  return '<span class="sd-chip' + (sd === 1 ? ' d1' : '') + '">' + subDayLabel(t, sd) + '</span>';
+}
+
 /* 장소 일정 카드 */
 function placeCardHtml(it, day, pinNo, idx, total) {
   const cat = CATS[it.cat] || CATS['기타'];
@@ -2292,6 +2458,7 @@ function placeCardHtml(it, day, pinNo, idx, total) {
     '<div class="stop-main">' +
       '<div class="stop-name">' + esc(it.name) + '</div>' +
       '<div class="stop-meta">' +
+        sdChipHtml(it, day) +
         (it.time ? '<span class="stop-time">' + esc(it.time) + '</span>' : '') +
         '<span class="cat-tag">' + cat.e + ' ' + esc(it.cat) + '</span>' +
         (located ? '<span class="coords">' + Number(it.lat).toFixed(4) + ', ' + Number(it.lng).toFixed(4) + '</span>' : '') +
@@ -2303,7 +2470,7 @@ function placeCardHtml(it, day, pinNo, idx, total) {
 }
 
 /* 항공·대중교통 일정 카드 (지도 핀 번호를 쓰지 않아 번호가 꼬이지 않습니다) */
-function moveCardHtml(it, idx, total) {
+function moveCardHtml(it, day, idx, total) {
   const isF = it.type === 'flight';
   const times = [];
   if (it.startTime) times.push('<span class="stop-time">' + esc(it.startTime) + '</span>');
@@ -2334,7 +2501,7 @@ function moveCardHtml(it, idx, total) {
     '<div class="num mv-num">' + (isF ? '✈️' : '🚆') + '</div>' +
     '<div class="stop-main">' +
       '<div class="stop-name mv-name">' + name + '</div>' +
-      (times.length ? '<div class="mv-times">' + times.join('') + '</div>' : '') +
+      (times.length || sdChipHtml(it, day) ? '<div class="mv-times">' + sdChipHtml(it, day) + times.join('') + '</div>' : '') +
       route +
       addrHtml +
       (it.note ? '<div class="stop-note">' + esc(it.note) + '</div>' : '') +
@@ -2686,11 +2853,21 @@ function openNewTrip() {
 function openTripDates() {
   const t = trip();
   const hasDates = !!t.startDate;
+  const day2Count = t.itinerary.filter(function (i) { return i.day === 2; }).length;
   Sheet.open('여행 기간',
     '<label class="lbl">출발일</label>' +
     '<input class="field" id="tdStart" type="date" value="' + esc(t.startDate) + '">' +
     '<label class="lbl">귀국일</label>' +
     '<input class="field" id="tdEnd" type="date" value="' + esc(t.endDate) + '">' +
+    '<div class="opt-card">' +
+      '<label class="opt-row"><input type="checkbox" id="tdMerge"' + (t.mergeDay1 ? ' checked' : '') + '>' +
+        '<span><b>✈️ 첫날 +1일 합치기</b>' +
+        '<small>밤 비행으로 다음 날 도착하면 Day 1을 3/4-3/5처럼 이틀로 묶어요</small></span></label>' +
+      '<label class="opt-row" id="tdMergeSubRow"' + (t.mergeDay1 ? ' hidden' : '') + '>' +
+        '<input type="checkbox" id="tdMergeMove" checked>' +
+        '<span><b id="tdMergeSubTxt">기존 Day 2 일정을 Day 1로 합치기</b>' +
+        '<small>Day 2에 있는 일정 ' + day2Count + '개를 첫날 둘째 날로 옮기고 Day 3부터를 한 칸씩 당겨요</small></span></label>' +
+    '</div>' +
     '<p class="hint" id="tdHint"></p>' +
     '<div style="height:12px"></div>' +
     '<button class="btn-primary" data-act="saveDates">기간 저장</button>' +
@@ -2699,16 +2876,32 @@ function openTripDates() {
   function refresh() {
     const hint = $('#tdHint');
     const sv = $('#tdStart').value, ev = $('#tdEnd').value;
+    const mergeEl = $('#tdMerge');
+    const mergeOn = !!(mergeEl && mergeEl.checked);
+    const subRow = $('#tdMergeSubRow');
+    if (subRow) subRow.hidden = !(mergeOn && !t.mergeDay1 && day2Count > 0);
+    const subTxt = $('#tdMergeSubTxt');
+    if (subTxt && sv) subTxt.textContent = '기존 Day 2 일정을 Day 1(' + mdText(addDaysISO(sv, 1)) + ')로 합치기';
     if (!sv) { hint.className = 'hint'; hint.textContent = '출발일을 고르면 그날부터 Day 1이 시작돼요.'; return; }
     let n = ev ? nightsBetween(sv, ev) : 0;
     if (n < 0) { hint.className = 'hint err'; hint.textContent = '귀국일이 출발일보다 빨라요. 저장하면 출발일로 맞춰 드려요.'; return; }
+    const fake = { startDate: sv, endDate: ev || sv, mergeDay1: mergeOn };
+    const dd = tripDateDays(fake);
     hint.className = 'hint ok';
-    hint.textContent = n ? n + '박 ' + (n + 1) + '일 · Day 1 ~ Day ' + (n + 1) : '당일치기 · Day 1';
+    if (!n) { hint.textContent = '당일치기 · Day 1'; return; }
+    if (mergeOn) {
+      hint.textContent = n + '박 ' + (n + 1) + '일 · Day 1 ' + mdText(sv) + '-' + mdText(addDaysISO(sv, 1)) +
+        ' · Day 2 ' + mdText(addDaysISO(sv, 2)) + ' ~ Day ' + dd + ' ' + mdText(ev);
+    } else {
+      hint.textContent = n + '박 ' + (n + 1) + '일 · Day 1 ~ Day ' + dd;
+    }
   }
   ['#tdStart', '#tdEnd'].forEach(function (sel) {
     const el = $(sel);
     if (el) el.addEventListener('change', refresh);
   });
+  const mergeChk = $('#tdMerge');
+  if (mergeChk) mergeChk.addEventListener('change', refresh);
   refresh();
 
   sheetClickHandler = function (act) {
@@ -2723,13 +2916,22 @@ function openTripDates() {
     if (!sv) { toast('출발일을 골라 주세요'); return; }
     if (!ev) ev = sv;
     if (nightsBetween(sv, ev) < 0) ev = sv;
+    const wantMerge = !!($('#tdMerge') && $('#tdMerge').checked);
+    const moveDay2 = !!($('#tdMergeMove') && $('#tdMergeMove').checked);
     t.startDate = sv;
     t.endDate = ev;
-    const maxItemDay = Math.max(1, ...t.itinerary.map((i) => i.day));
-    t.days = Math.max(nightsBetween(sv, ev) + 1, maxItemDay, 1);
+    let note = '';
+    if (wantMerge && !t.mergeDay1 && nightsBetween(sv, ev) > 0) {
+      const moved = applyMergeDay1(t, moveDay2) || [];
+      note = ' · Day 1을 ' + dayDateLabel(t, 1) + '로 묶었어요' + (moved.length ? ' (Day 2 일정 ' + moved.length + '개 합침)' : '');
+    } else if (!wantMerge && t.mergeDay1) {
+      clearMergeDay1(t);
+      note = ' · 첫날 합치기를 해제했어요';
+    }
+    recalcDays(t);
     if (state.ui.day > t.days) state.ui.day = t.days;
     save(); render(); Sheet.close();
-    toast(rangeText(t) + '로 저장했어요');
+    toast(rangeText(t) + '로 저장했어요' + note);
   };
 }
 
@@ -2997,7 +3199,7 @@ function tzOffsetMin(tz, when) {
 }
 /* 여행 Day의 날짜(정오 UTC) — 서머타임 경계를 피하려고 낮 시간대를 기준으로 잡습니다 */
 function tripDayWhen(t, day) {
-  const base = (t && isoDateStr(t.startDate)) ? addDaysISO(t.startDate, Math.max(1, parseInt(day, 10) || 1) - 1) : ymdOf(new Date());
+  const base = (t && isoDateStr(t.startDate)) ? tripDayISO(t, day) : ymdOf(new Date());
   const p = base.split('-');
   return new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12, 0, 0));
 }
@@ -3435,12 +3637,32 @@ function openAddSchedule(seed) {
       return '<button class="chip' + (c.id === cityId ? ' on' : '') + '" data-act="pickCity" data-id="' + c.id + '">📍 ' + esc(c.name) + '</button>';
     }).join('') + '<button class="chip add" data-act="addCityHere">+ 새 도시</button>';
   }
+  /* Day 1을 이틀로 묶었을 때: 3/4 일정인지 3/5 일정인지 */
+  let subDayPick = null;
+  const subDayActive = () => !!(t.mergeDay1 && day === 1 && t.startDate);
+  const effSubDay = () => (subDayPick === 0 || subDayPick === 1) ? subDayPick : (mode === 'place' ? 1 : 0);
+  function subDayRowHtml() {
+    if (!subDayActive()) return '';
+    const cur = effSubDay();
+    return '<label class="lbl">첫날 중 <span class="opt">' + subDayLabel(t, 0) + ' 출국 · ' + subDayLabel(t, 1) + ' 현지 첫날</span></label>' +
+      '<div class="chips wrap" id="apSubDays">' +
+      [0, 1].map(function (s) {
+        return '<button class="chip' + (s === cur ? ' on' : '') + '" data-act="subDay" data-s="' + s + '">' +
+          subDayLabel(t, s) + '</button>';
+      }).join('') + '</div>';
+  }
+  function refreshSubDay() {
+    const w = $('#apSubWrap');
+    if (w) w.innerHTML = subDayRowHtml();
+  }
+
   function headHtml() {
     return typeTabs() +
       '<label class="lbl">도시 <span class="opt">어느 도시 일정인가요</span></label>' +
       '<div class="chips wrap" id="apCities">' + cityChipsHtml() + '</div>' +
       '<label class="lbl">Day</label>' +
-      '<div class="chips wrap" id="apDays">' + dayChipsHtml(dayCount(t), day, true) + '</div>';
+      '<div class="chips wrap" id="apDays">' + dayChipsHtml(dayCount(t), day, true) + '</div>' +
+      '<div id="apSubWrap">' + subDayRowHtml() + '</div>';
   }
 
   function placeHtml() {
@@ -3722,9 +3944,11 @@ function openAddSchedule(seed) {
     const noteVal = (noteEl && noteEl.value || '').trim();
     const item = {
       id: uid(), type: 'place', cityId: cityId, name: name, cat: cat, lat: c.lat, lng: c.lng, day: day,
+      subDay: subDayActive() ? effSubDay() : 0,
       time: /^\d{2}:\d{2}$/.test(timeVal) ? timeVal : '', note: noteVal
     };
     t.itinerary.push(item);
+    if (t.mergeDay1) sortDay1Items(t);
     t.days = Math.max(t.days, day);
     state.ui.day = day;
     state.ui.tab = 'itinerary';
@@ -3735,7 +3959,7 @@ function openAddSchedule(seed) {
     render();
     if (MapView.mode === 'leaflet' && MapView.map) MapView.fitDay();
     setTimeout(function () { highlightItem(item.id, false); }, 180);
-    toast(name + ' · Day ' + day + '에 담았어요' + (autoPlaced ? ' · 위치는 도시 근처' : ''));
+    toast(name + ' · Day ' + day + (subDayActive() ? ' (' + subDayLabel(t, item.subDay) + ')' : '') + '에 담았어요' + (autoPlaced ? ' · 위치는 도시 근처' : ''));
   }
 
   function saveMove() {
@@ -3744,6 +3968,7 @@ function openAddSchedule(seed) {
     const noteVal = ($('#apNote') && $('#apNote').value || '').trim();
     const item = {
       id: uid(), type: mode, cityId: cityId, cat: '교통', lat: 0, lng: 0, day: day,
+      subDay: subDayActive() ? effSubDay() : (mode === 'flight' ? 0 : 0),
       name: '', time: /^\d{2}:\d{2}$/.test(start) ? start : '', note: noteVal,
       airline: '', flightNo: '', line: '', from: '', to: '',
       startTime: '', durationMin: 0, endTime: '', endOffset: 0
@@ -3824,12 +4049,22 @@ function openAddSchedule(seed) {
     state.ui.tab = 'itinerary';
     state.ui.cityId = cityId;
     syncActiveCity(t);
+    /* Day 1에 +1일 도착 항공을 넣었고 Day 2가 비어 있으면 첫날 합치기를 바로 켜 둡니다 */
+    let autoMerged = false;
+    if (mode === 'flight' && day === 1 && Number(item.endOffset) >= 1 && !t.mergeDay1 && t.startDate &&
+      !t.itinerary.some(function (i) { return i.day === 2; })) {
+      applyMergeDay1(t, false);
+      autoMerged = true;
+    } else if (t.mergeDay1) {
+      sortDay1Items(t);
+    }
     save();
     Sheet.close();
     render();
     if (MapView.mode === 'leaflet' && MapView.map) MapView.fitDay();
     setTimeout(function () { highlightItem(item.id, false); }, 180);
-    toast(title + ' · Day ' + day + '에 담았어요');
+    toast(title + ' · Day ' + day + '에 담았어요' +
+      (autoMerged ? ' · +1일 도착이라 Day 1을 ' + dayDateLabel(t, 1) + '로 묶었어요' : ''));
   }
 
   sheetClickHandler = function (act, el) {
@@ -3881,14 +4116,21 @@ function openAddSchedule(seed) {
       });
       return;
     }
+    if (act === 'subDay') {
+      subDayPick = el.dataset.s === '1' ? 1 : 0;
+      refreshSubDay();
+      return;
+    }
     if (act === 'pickDay') {
       day = parseInt(el.dataset.day, 10);
       $('#apDays').innerHTML = dayChipsHtml(dayCount(t), day, true);
+      refreshSubDay();
     } else if (act === 'newDay') {
       t.days = dayCount(t) + 1;
-      if (t.startDate) t.endDate = addDaysISO(t.startDate, t.days - 1);
+      if (t.startDate) t.endDate = dayEndISO(t, t.days);
       day = t.days;
       $('#apDays').innerHTML = dayChipsHtml(dayCount(t), day, true);
+      refreshSubDay();
       const hint = $('#apHint') || $('#apCalcHint');
       if (hint) {
         hint.className = 'hint';
@@ -4328,7 +4570,8 @@ function openDayPicker(itemId) {
 
   let html = '<p class="hint" style="margin-top:0">' + esc(withJosa(item.name, '을', '를')) + ' 옮길 Day를 골라 주세요.</p><div class="chips wrap">';
   for (let d = 1; d <= n; d++) {
-    html += '<button class="chip' + (d === item.day ? ' on' : '') + '" style="--dc:' + dayColor(d) + '" data-act="setDay" data-day="' + d + '"><span class="dot"></span>Day ' + d + '</button>';
+    html += '<button class="chip' + (d === item.day ? ' on' : '') + '" style="--dc:' + dayColor(d) + '" data-act="setDay" data-day="' + d + '"><span class="dot"></span>Day ' + d +
+      (dayDateLabel(t, d) ? '<span class="chip-date">' + dayDateLabel(t, d) + '</span>' : '') + '</button>';
   }
   html += '</div><div style="height:12px"></div><button class="btn-ghost" data-act="newDay">' + ICON.plus + ' Day ' + (n + 1) + ' 만들고 옮기기</button>';
   Sheet.open('Day 변경', html);
@@ -4336,12 +4579,16 @@ function openDayPicker(itemId) {
   sheetClickHandler = function (act, el) {
     if (act === 'setDay') {
       item.day = parseInt(el.dataset.day, 10);
+      item.subDay = (t.mergeDay1 && item.day === 1) ? (isMoveItem(item) ? 0 : 1) : 0;
+      sortDay1Items(t);
       state.ui.day = item.day;
       save(); Sheet.close(); render();
-      toast('Day ' + item.day + '으로 옮겼어요');
+      toast('Day ' + item.day + (t.mergeDay1 && item.day === 1 ? ' (' + subDayLabel(t, item.subDay) + ')' : '') + '으로 옮겼어요');
     } else if (act === 'newDay') {
       t.days = n + 1;
+      if (t.startDate) t.endDate = dayEndISO(t, t.days);
       item.day = n + 1;
+      item.subDay = 0;
       state.ui.day = item.day;
       save(); Sheet.close(); render();
       toast('Day ' + item.day + '을 만들고 옮겼어요');
@@ -4536,11 +4783,13 @@ function addRec(index) {
   }
   const day = clamp(state.ui.recDay, 1, dayCount(t));
   const ac = activeCity(t);
-  const item = { id: uid(), type: 'place', cityId: ac ? ac.id : '', name: a.name, cat: a.cat, lat: a.lat, lng: a.lng, day: day };
+  const item = { id: uid(), type: 'place', cityId: ac ? ac.id : '', name: a.name, cat: a.cat, lat: a.lat, lng: a.lng, day: day,
+    subDay: (t.mergeDay1 && day === 1) ? 1 : 0 };
   t.itinerary.push(item);
+  if (t.mergeDay1) sortDay1Items(t);
   t.days = Math.max(t.days, day);
   save(); render();
-  toast(a.name + ' · Day ' + day + '에 담았어요', '보기', function () { highlightItem(item.id); });
+  toast(a.name + ' · Day ' + day + (t.mergeDay1 && day === 1 ? ' (' + subDayLabel(t, item.subDay) + ')' : '') + '에 담았어요', '보기', function () { highlightItem(item.id); });
 }
 
 function moveItem(id, dir) {
@@ -4640,9 +4889,11 @@ $('#tabBody').addEventListener('click', function (e) {
     focusMovePoint(el.dataset.id, el.dataset.which === 'from' ? 'from' : 'to');
   } else if (act === 'addDay') {
     t.days = dayCount(t) + 1;
-    if (t.startDate) t.endDate = addDaysISO(t.startDate, t.days - 1);
+    if (t.startDate) t.endDate = dayEndISO(t, t.days);
     state.ui.day = t.days;
     save(); render(); toast('Day ' + t.days + '을 만들었어요');
+  } else if (act === 'mergeDay1') {
+    doMergeDay1(t);
   } else if (act === 'up') { moveItem(id, -1); }
   else if (act === 'down') { moveItem(id, 1); }
   else if (act === 'day') { openDayPicker(id); }
