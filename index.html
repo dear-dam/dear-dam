@@ -1206,7 +1206,9 @@ async function ensureCityAttractions(t, city) {
   if (!t || !city) return false;
   const lat = Number(city.lat), lng = Number(city.lng);
   if (!isFinite(lat) || !isFinite(lng) || (!lat && !lng)) return false;
-  if (city.attractions.length >= 5) return false;
+  /* 내장 목록이 있는 도시는 그 추천 명소를 빠짐없이 채운다(예: 멜버른 피츠로이·필립 아일랜드) */
+  const preset0 = presetForCity(t, city);
+  if (!preset0 && city.attractions.length >= 5) return false;
   const key = t.id + '|' + city.id;
   if (recFill.busy[key] || recFill.done[key]) return false;
   recFill.busy[key] = true;
@@ -1236,8 +1238,11 @@ async function ensureCityAttractions(t, city) {
   const need = function () { return city.attractions.length < 5; };
   const center = { lat: lat, lng: lng, name: city.name };
 
-  const p = presetForCity(t, city);
-  if (p) p.spots.forEach(function (s) { if (need()) add(s.name, s.cat, s.lat, s.lng, s.desc); });
+  const p = preset0;
+  if (p) {
+    const cap = Math.min(p.spots.length, 12);
+    p.spots.forEach(function (s) { if (city.attractions.length < cap) add(s.name, s.cat, s.lat, s.lng, s.desc); });
+  }
   if (need()) await fillFromWiki(center, add, 10000);
   if (need()) await fillFromWiki(center, add, 30000);
   if (need()) await fillFromOverpass(center, add);
