@@ -501,7 +501,7 @@
   }
   .rec-main{min-width:0; flex:1;}
   .rec-name{font-size:14.5px; font-weight:750; letter-spacing:-0.02em;}
-  .rec-local{margin-left:6px; font-size:11.5px; font-weight:500; color:#A6AFB9; letter-spacing:0; word-break:keep-all;}
+  .rec-local{font-size:11.5px; font-weight:500; color:#A6AFB9; letter-spacing:0; word-break:keep-all;}
   .rec-desc{font-size:12px; color:var(--t2); margin-top:3px; line-height:1.42; word-break:keep-all;}
   .add-btn{
     flex:0 0 auto; display:inline-flex; align-items:center; gap:3px;
@@ -1055,6 +1055,17 @@ const PRESETS = [
     { name: '킨카쿠지', cat: '관광', lat: 35.0394, lng: 135.7292, desc: '호수에 비치는 금빛 누각' },
     { name: '니시키 시장', cat: '맛집', lat: 35.0050, lng: 135.7649, desc: '400년 된 교토의 부엌 골목' }
   ]},
+  { country: '일본', region: '히로시마', flag: '🇯🇵', lat: 34.3853, lng: 132.4553, zoom: 12, spots: [
+    { name: '원폭 돔', cat: '관광', lat: 34.3955, lng: 132.4536, desc: '원자폭탄 피해를 그대로 간직한 세계유산 건물' },
+    { name: '히로시마 평화기념공원', cat: '자연', lat: 34.3925, lng: 132.4520, desc: '원폭 돔 맞은편, 강 사이에 펼쳐진 넓은 추모 공원' },
+    { name: '히로시마 평화기념자료관', cat: '관광', lat: 34.3915, lng: 132.4524, desc: '원폭의 피해와 평화의 의미를 전하는 박물관' },
+    { name: '히로시마성', cat: '관광', lat: 34.4027, lng: 132.4594, desc: '해자로 둘러싸인 잉어성, 천수각 전망' },
+    { name: '슛케이엔', cat: '자연', lat: 34.4004, lng: 132.4673, desc: '연못과 다리를 축소해 꾸민 다이묘 정원' },
+    { name: '오코노미무라', cat: '맛집', lat: 34.3920, lng: 132.4614, desc: '히로시마식 오코노미야키 가게가 층마다 모인 건물' },
+    { name: '혼도리 상점가', cat: '쇼핑', lat: 34.3936, lng: 132.4586, desc: '지붕 덮인 아케이드 쇼핑 거리' },
+    { name: '이쓰쿠시마 신사', cat: '관광', lat: 34.2959, lng: 132.3198, desc: '미야지마 바다 위에 선 붉은 도리이의 신사' },
+    { name: '미센산', cat: '자연', lat: 34.2794, lng: 132.3194, desc: '로프웨이로 오르는 미야지마의 전망 좋은 산' }
+  ]},
   { country: '일본', region: '삿포로', flag: '🇯🇵', lat: 43.0618, lng: 141.3545, zoom: 12, spots: [
     { name: '오도리 공원', cat: '자연', lat: 43.0605, lng: 141.3485, desc: '삿포로 중심을 가로지르는 긴 공원' },
     { name: '삿포로 시계탑', cat: '관광', lat: 43.0625, lng: 141.3537, desc: '홋카이도 개척 시대의 상징' },
@@ -1408,6 +1419,13 @@ async function ensureCityAttractions(t, city) {
   if (!isFinite(lat) || !isFinite(lng) || (!lat && !lng)) return false;
   /* 내장 목록이 있는 도시는 그 추천 명소를 빠짐없이 채운다(예: 멜버른 피츠로이·필립 아일랜드) */
   const preset0 = presetForCity(t, city);
+  /* 예전에 임시로 채운 「도시 중심 기준 대표 지점」은 내장 명소가 생기면 걷어 냅니다 */
+  let removedGeneric = false;
+  if (preset0) {
+    const before = city.attractions.length;
+    const kept = city.attractions.filter(function (a) { return a.desc !== '도시 중심 기준 대표 지점'; });
+    if (kept.length !== before) { city.attractions.length = 0; kept.forEach(function (a) { city.attractions.push(a); }); removedGeneric = true; }
+  }
   if (!preset0 && city.attractions.length >= 5) return false;
   const key = t.id + '|' + city.id;
   if (recFill.busy[key] || recFill.done[key]) return false;
@@ -1451,7 +1469,7 @@ async function ensureCityAttractions(t, city) {
 
   recFill.busy[key] = false;
   recFill.done[key] = true;
-  if (added) {
+  if (added || removedGeneric) {
     save();
     render();
     if (added >= 2 && ac && ac.id === city.id) toast(city.name + ' 추천 관광지 ' + city.attractions.length + '곳을 채웠어요');
@@ -1461,6 +1479,9 @@ async function ensureCityAttractions(t, city) {
 /* 추천 명소의 현지어 이름 (일본 → 일본어, 중국·대만·홍콩 → 중국어, 그 밖은 그 나라 말이나 영어).
    같은 한국어 이름이 여러 도시에 있으면 '도시|이름' 키를 먼저 봅니다. */
 const LOCAL_NAMES = {
+  '원폭 돔': '原爆ドーム', '히로시마 평화기념공원': '広島平和記念公園', '히로시마 평화기념자료관': '広島平和記念資料館', '히로시마성': '広島城',
+  '슛케이엔': '縮景園', '오코노미무라': 'お好み村', '혼도리 상점가': '本通商店街', '이쓰쿠시마 신사': '厳島神社', '미센산': '弥山',
+  '평화기념공원': '平和記念公園', '미야지마': '宮島',
   '캐널시티 하카타': 'キャナルシティ博多', '오호리 공원': '大濠公園', '후쿠오카 타워': '福岡タワー', '다자이후 텐만구': '太宰府天満宮', '쿠시다 신사': '櫛田神社',
   '센소지': '浅草寺', '시부야 스크램블 교차로': '渋谷スクランブル交差点', '도쿄 타워': '東京タワー', '메이지 신궁': '明治神宮', '신주쿠 교엔': '新宿御苑',
   '오사카성': '大阪城', '도톤보리': '道頓堀', '우메다 공중정원': '梅田スカイビル 空中庭園', '신세카이 츠텐카쿠': '新世界 通天閣', '구로몬 시장': '黒門市場',
@@ -1500,10 +1521,30 @@ function localLangOf(t) {
   if (c === 'CN' || c === 'TW' || c === 'HK' || c === 'MO') return 'zh';
   return ({ TH: 'th', VN: 'vi', FR: 'fr', IT: 'it', ES: 'es', PT: 'pt', DE: 'de', CH: 'de', AT: 'de', ID: 'id', MY: 'ms', PH: 'en' })[c] || 'en';
 }
+/* 도시 중심 기준 대표 지점(중심 광장 등)의 현지어 표기 */
+const GENERIC_LOCAL = {
+  ja: { '중심 광장': '中心広場', '구시가지 골목': '旧市街の路地', '중앙 시장': '中央市場', '강변 산책로': '川沿いの遊歩道', '전망 좋은 언덕': '展望の丘', '카페 거리': 'カフェ通り' },
+  zh: { '중심 광장': '中心廣場', '구시가지 골목': '老街巷弄', '중앙 시장': '中央市場', '강변 산책로': '河濱步道', '전망 좋은 언덕': '觀景山丘', '카페 거리': '咖啡街' },
+  en: { '중심 광장': 'Central Square', '구시가지 골목': 'Old Town Lanes', '중앙 시장': 'Central Market', '강변 산책로': 'Riverside Walk', '전망 좋은 언덕': 'Scenic Hill', '카페 거리': 'Café Street' }
+};
+const CITY_LOCAL = {
+  '후쿠오카': '福岡', '도쿄': '東京', '오사카': '大阪', '교토': '京都', '삿포로': '札幌', '히로시마': '広島', '오키나와': '沖縄', '나고야': '名古屋', '요코하마': '横浜', '고베': '神戸', '나라': '奈良',
+  '타이베이': '台北', '홍콩': '香港', '마카오': '澳門', '상하이': '上海', '베이징': '北京'
+};
+function genericLocalName(t, city, nm) {
+  const lang = localLangOf(t);
+  const cn = city ? city.name : '';
+  if (!cn || nm.indexOf(cn + ' ') !== 0) return '';
+  const tbl = GENERIC_LOCAL[lang] || GENERIC_LOCAL.en;
+  const suf = tbl[nm.slice(cn.length + 1)];
+  if (!suf) return '';
+  const cl = CITY_LOCAL[cn] || (lang === 'ja' || lang === 'zh' ? '' : '');
+  return cl ? cl + (lang === 'ja' || lang === 'zh' ? '' : ' ') + suf : suf;
+}
 function localNameOf(t, city, a) {
   if (!localLangOf(t)) return '';
   const nm = String(a.name || '');
-  const v = a.local || LOCAL_NAMES[(city ? city.name : '') + '|' + nm] || LOCAL_NAMES[nm] || '';
+  const v = a.local || LOCAL_NAMES[(city ? city.name : '') + '|' + nm] || LOCAL_NAMES[nm] || genericLocalName(t, city, nm) || '';
   return v && v !== nm ? v : '';
 }
 /* 내장 표에 없는 명소는 한국어 위키백과의 다른 언어 링크로 현지어 이름을 찾아 둡니다 (도시마다 한 번). */
@@ -2944,7 +2985,7 @@ function recommendHtml() {
     return '<div class="rec">' +
       '<div class="rec-ico cat-' + a.cat + '">' + CATS[a.cat].e + '</div>' +
       '<div class="rec-main"><div class="rec-name">' + esc(a.name) +
-        (localNameOf(t, ac, a) ? '<span class="rec-local" lang="' + localLangOf(t) + '">' + esc(localNameOf(t, ac, a)) + '</span>' : '') + '</div>' +
+        (localNameOf(t, ac, a) ? ' <span class="rec-local" lang="' + localLangOf(t) + '">' + esc(localNameOf(t, ac, a)) + '</span>' : '') + '</div>' +
       '<div class="rec-desc">' + esc(a.desc || a.cat + ' · ' + a.lat.toFixed(3) + ', ' + a.lng.toFixed(3)) + '</div></div>' +
       '<button class="add-btn' + (added ? ' on' : '') + '" data-act="addRec" data-i="' + idx + '">' +
       (added ? ICON.check + ' 담김' : ICON.plus + ' 담기') + '</button>' +
