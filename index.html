@@ -432,7 +432,12 @@
   .mv-arr{font-style:normal; color:#B0B8C1; font-weight:600;}
   .mv-t{font-size:14px; font-weight:750; color:var(--t1); font-variant-numeric:tabular-nums;}
   .mv-sub{font-size:12px; color:var(--t2); font-weight:600; margin-left:2px;}
-  .mv-hint{font-size:10.5px; color:#B0B8C1; margin-top:4px;}
+  .mv-hint{font-size:10.5px; color:#B0B8C1; margin-top:4px; display:flex; align-items:center; gap:2px;}
+  .mv-hint svg{width:12px;height:12px;}
+  .mv-fold{display:flex; align-items:center; justify-content:center; gap:4px; width:100%; height:36px; margin-top:10px;
+    border-radius:10px; background:#F2F4F6; color:#4E5968; font-size:13px; font-weight:650;}
+  .mv-fold:active{background:#E5E8EB;}
+  .mv-fold svg{width:16px;height:16px;}
   .stop.mv.open .mv-hint{display:none;}
   .mv-more{margin-top:10px; padding-top:10px; border-top:1px dashed #E5E8EB; cursor:auto;}
   .mv-k{display:block; font-size:10.5px; font-weight:700; color:#98A2AE; margin:8px 0 2px;}
@@ -496,6 +501,7 @@
   }
   .rec-main{min-width:0; flex:1;}
   .rec-name{font-size:14.5px; font-weight:750; letter-spacing:-0.02em;}
+  .rec-local{font-size:11.5px; font-weight:500; color:#A6AFB9; letter-spacing:0; word-break:keep-all;}
   .rec-desc{font-size:12px; color:var(--t2); margin-top:3px; line-height:1.42; word-break:keep-all;}
   .add-btn{
     flex:0 0 auto; display:inline-flex; align-items:center; gap:3px;
@@ -1049,6 +1055,17 @@ const PRESETS = [
     { name: '킨카쿠지', cat: '관광', lat: 35.0394, lng: 135.7292, desc: '호수에 비치는 금빛 누각' },
     { name: '니시키 시장', cat: '맛집', lat: 35.0050, lng: 135.7649, desc: '400년 된 교토의 부엌 골목' }
   ]},
+  { country: '일본', region: '히로시마', flag: '🇯🇵', lat: 34.3853, lng: 132.4553, zoom: 12, spots: [
+    { name: '원폭 돔', cat: '관광', lat: 34.3955, lng: 132.4536, desc: '원자폭탄 피해를 그대로 간직한 세계유산 건물' },
+    { name: '히로시마 평화기념공원', cat: '자연', lat: 34.3925, lng: 132.4520, desc: '원폭 돔 맞은편, 강 사이에 펼쳐진 넓은 추모 공원' },
+    { name: '히로시마 평화기념자료관', cat: '관광', lat: 34.3915, lng: 132.4524, desc: '원폭의 피해와 평화의 의미를 전하는 박물관' },
+    { name: '히로시마성', cat: '관광', lat: 34.4027, lng: 132.4594, desc: '해자로 둘러싸인 잉어성, 천수각 전망' },
+    { name: '슛케이엔', cat: '자연', lat: 34.4004, lng: 132.4673, desc: '연못과 다리를 축소해 꾸민 다이묘 정원' },
+    { name: '오코노미무라', cat: '맛집', lat: 34.3920, lng: 132.4614, desc: '히로시마식 오코노미야키 가게가 층마다 모인 건물' },
+    { name: '혼도리 상점가', cat: '쇼핑', lat: 34.3936, lng: 132.4586, desc: '지붕 덮인 아케이드 쇼핑 거리' },
+    { name: '이쓰쿠시마 신사', cat: '관광', lat: 34.2959, lng: 132.3198, desc: '미야지마 바다 위에 선 붉은 도리이의 신사' },
+    { name: '미센산', cat: '자연', lat: 34.2794, lng: 132.3194, desc: '로프웨이로 오르는 미야지마의 전망 좋은 산' }
+  ]},
   { country: '일본', region: '삿포로', flag: '🇯🇵', lat: 43.0618, lng: 141.3545, zoom: 12, spots: [
     { name: '오도리 공원', cat: '자연', lat: 43.0605, lng: 141.3485, desc: '삿포로 중심을 가로지르는 긴 공원' },
     { name: '삿포로 시계탑', cat: '관광', lat: 43.0625, lng: 141.3537, desc: '홋카이도 개척 시대의 상징' },
@@ -1367,7 +1384,7 @@ async function fillFromOverpass(center, add) {
       const nm = tags['name:ko'] || tags.name;
       const la = el.lat != null ? el.lat : (el.center && el.center.lat);
       const ln = el.lon != null ? el.lon : (el.center && el.center.lon);
-      add(nm, guessCat(nm), la, ln, tags.tourism === 'museum' ? '지도에서 찾은 박물관' : '지도에서 찾은 명소');
+      add(nm, guessCat(nm), la, ln, tags.tourism === 'museum' ? '지도에서 찾은 박물관' : '지도에서 찾은 명소', tags['name:ko'] ? tags.name : '');
     });
   } catch (e) {
     /* Overpass는 막히거나 느릴 때가 있어, 한 번 실패하면 이번 실행에서는 건너뜁니다. */
@@ -1402,6 +1419,13 @@ async function ensureCityAttractions(t, city) {
   if (!isFinite(lat) || !isFinite(lng) || (!lat && !lng)) return false;
   /* 내장 목록이 있는 도시는 그 추천 명소를 빠짐없이 채운다(예: 멜버른 피츠로이·필립 아일랜드) */
   const preset0 = presetForCity(t, city);
+  /* 예전에 임시로 채운 「도시 중심 기준 대표 지점」은 내장 명소가 생기면 걷어 냅니다 */
+  let removedGeneric = false;
+  if (preset0) {
+    const before = city.attractions.length;
+    const kept = city.attractions.filter(function (a) { return a.desc !== '도시 중심 기준 대표 지점'; });
+    if (kept.length !== before) { city.attractions.length = 0; kept.forEach(function (a) { city.attractions.push(a); }); removedGeneric = true; }
+  }
   if (!preset0 && city.attractions.length >= 5) return false;
   const key = t.id + '|' + city.id;
   if (recFill.busy[key] || recFill.done[key]) return false;
@@ -1411,7 +1435,7 @@ async function ensureCityAttractions(t, city) {
   let added = 0;
   const have = new Set();
   city.attractions.forEach(function (a) { have.add(normKey(a.name)); });
-  function add(name, cat, la, ln, desc) {
+  function add(name, cat, la, ln, desc, local) {
     const nm = String(name || '').trim();
     if (nm.length < 2) return false;
     const k = normKey(nm);
@@ -1424,7 +1448,8 @@ async function ensureCityAttractions(t, city) {
     have.add(k);
     city.attractions.push({
       id: uid(), name: nm.replace(/\s*\(.*?\)\s*$/, '').slice(0, 40) || nm.slice(0, 40),
-      cat: CATS[cat] ? cat : '관광', lat: nla, lng: nln, desc: String(desc || '').slice(0, 90)
+      cat: CATS[cat] ? cat : '관광', lat: nla, lng: nln, desc: String(desc || '').slice(0, 90),
+      local: local && local !== nm ? String(local).slice(0, 80) : ''
     });
     added++;
     return true;
@@ -1444,12 +1469,119 @@ async function ensureCityAttractions(t, city) {
 
   recFill.busy[key] = false;
   recFill.done[key] = true;
-  if (added) {
+  if (added || removedGeneric) {
     save();
     render();
     if (added >= 2 && ac && ac.id === city.id) toast(city.name + ' 추천 관광지 ' + city.attractions.length + '곳을 채웠어요');
   }
   return added > 0;
+}
+/* 추천 명소의 현지어 이름 (일본 → 일본어, 중국·대만·홍콩 → 중국어, 그 밖은 그 나라 말이나 영어).
+   같은 한국어 이름이 여러 도시에 있으면 '도시|이름' 키를 먼저 봅니다. */
+const LOCAL_NAMES = {
+  '원폭 돔': '原爆ドーム', '히로시마 평화기념공원': '広島平和記念公園', '히로시마 평화기념자료관': '広島平和記念資料館', '히로시마성': '広島城',
+  '슛케이엔': '縮景園', '오코노미무라': 'お好み村', '혼도리 상점가': '本通商店街', '이쓰쿠시마 신사': '厳島神社', '미센산': '弥山',
+  '평화기념공원': '平和記念公園', '미야지마': '宮島',
+  '캐널시티 하카타': 'キャナルシティ博多', '오호리 공원': '大濠公園', '후쿠오카 타워': '福岡タワー', '다자이후 텐만구': '太宰府天満宮', '쿠시다 신사': '櫛田神社',
+  '센소지': '浅草寺', '시부야 스크램블 교차로': '渋谷スクランブル交差点', '도쿄 타워': '東京タワー', '메이지 신궁': '明治神宮', '신주쿠 교엔': '新宿御苑',
+  '오사카성': '大阪城', '도톤보리': '道頓堀', '우메다 공중정원': '梅田スカイビル 空中庭園', '신세카이 츠텐카쿠': '新世界 通天閣', '구로몬 시장': '黒門市場',
+  '기요미즈데라': '清水寺', '후시미 이나리 신사': '伏見稲荷大社', '아라시야마 대나무숲': '嵐山 竹林の小径', '킨카쿠지': '金閣寺', '니시키 시장': '錦市場',
+  '오도리 공원': '大通公園', '삿포로 시계탑': '札幌市時計台', '모이와야마 전망대': '藻岩山展望台', '오타루 운하': '小樽運河', '니조 시장': '二条市場',
+  '슈리성': '首里城', '국제거리': '国際通り', '츄라우미 수족관': '沖縄美ら海水族館', '만자모': '万座毛', '미하마 미국촌': '美浜アメリカンビレッジ', '코우리섬': '古宇利島',
+  '타이베이 101': '台北101', '스린 야시장': '士林夜市', '지우펀': '九份', '시먼딩': '西門町', '국립고궁박물관': '國立故宮博物院',
+  '왓 아룬': 'วัดอรุณราชวราราม', '왓 포': 'วัดโพธิ์', '짜뚜짝 주말시장': 'ตลาดนัดจตุจักร', '카오산 로드': 'ถนนข้าวสาร', '아이콘시암': 'ไอคอนสยาม',
+  '미케 비치': 'Bãi biển Mỹ Khê', '바나힐': 'Bà Nà Hills', '한시장': 'Chợ Hàn', '용다리': 'Cầu Rồng', '오행산': 'Ngũ Hành Sơn',
+  '나트랑 해변': 'Bãi biển Nha Trang', '포나가르 사원': 'Tháp Bà Ponagar', '나트랑 대성당': 'Nhà thờ Núi Nha Trang', '혼쫀': 'Hòn Chồng', '빈펄 랜드': 'VinWonders Nha Trang', '나트랑 야시장': 'Chợ đêm Nha Trang',
+  '호안끼엠 호수': 'Hồ Hoàn Kiếm', '구시가지': 'Phố cổ Hà Nội', '호치민 묘소': 'Lăng Chủ tịch Hồ Chí Minh', '문묘': 'Văn Miếu', '기찻길 마을': 'Phố đường tàu', '성 요셉 성당': 'Nhà thờ Lớn Hà Nội',
+  '벤탄 시장': 'Chợ Bến Thành', '사이공 노트르담 성당': 'Nhà thờ Đức Bà Sài Gòn', '통일궁': 'Dinh Độc Lập', '부이비엔 거리': 'Phố Tây Bùi Viện', '랜드마크 81': 'Landmark 81', '호치민 시립극장': 'Nhà hát Thành phố Hồ Chí Minh',
+  '에펠탑': 'Tour Eiffel', '루브르 박물관': 'Musée du Louvre', '노트르담 대성당': 'Cathédrale Notre-Dame de Paris', '몽마르트르 사크레쾨르': 'Basilique du Sacré-Cœur de Montmartre', '개선문': 'Arc de Triomphe',
+  '시드니 오페라 하우스': 'Sydney Opera House', '하버 브리지': 'Sydney Harbour Bridge', '본다이 비치': 'Bondi Beach', '달링 하버': 'Darling Harbour', '시드니|로열 보태닉 가든': 'Royal Botanic Garden Sydney', '더 록스': 'The Rocks',
+  '플린더스 스트리트 역': 'Flinders Street Station', '페더레이션 스퀘어': 'Federation Square', '빅토리아 마켓': 'Queen Victoria Market', '멜버른|로열 보태닉 가든': 'Royal Botanic Gardens Victoria',
+  '세인트 킬다 비치': 'St Kilda Beach', '유레카 스카이덱': 'Eureka Skydeck', '피츠로이': 'Fitzroy', '호시어 레인': 'Hosier Lane', '브라이튼 비치 배싱 박스': 'Brighton Bathing Boxes',
+  '빅토리아 주립 도서관': 'State Library Victoria', '퀸 빅토리아 마켓': 'Queen Victoria Market', '필립 아일랜드': 'Phillip Island', '로열 보태닉 가든': 'Royal Botanic Gardens',
+  '빅토리아 피크': '太平山頂', '침사추이 스타의 거리': '尖沙咀星光大道', '몽콕 레이디스 마켓': '旺角女人街', '미드레벨 에스컬레이터': '中環至半山自動扶梯', '리펄스 베이': '淺水灣', '템플 스트리트 야시장': '廟街夜市',
+  '세나도 광장': '議事亭前地', '성 바울 성당 유적': '大三巴牌坊', '마카오 타워': '澳門旅遊塔', '베네시안 마카오': '澳門威尼斯人', '타이파 빌리지': '氹仔舊城區', '기아 요새': '東望洋炮台',
+  '마리나 베이 샌즈': 'Marina Bay Sands', '가든스 바이 더 베이': 'Gardens by the Bay', '센토사 섬': 'Sentosa Island', '싱가포르|차이나타운': 'Chinatown', '클락 키': 'Clarke Quay', '머라이언 파크': 'Merlion Park',
+  '빅벤': 'Big Ben', '런던 타워': 'Tower of London', '타워 브리지': 'Tower Bridge', '대영박물관': 'British Museum', '코벤트 가든': 'Covent Garden', '하이드 파크': 'Hyde Park',
+  '콜로세움': 'Colosseo', '트레비 분수': 'Fontana di Trevi', '판테온': 'Pantheon', '성 베드로 대성당': 'Basilica di San Pietro', '로마|스페인 광장': 'Piazza di Spagna', '나보나 광장': 'Piazza Navona',
+  '사그라다 파밀리아': 'Sagrada Família', '구엘 공원': 'Park Güell', '카사 바트요': 'Casa Batlló', '람블라스 거리': 'La Rambla', '바르셀로네타 해변': 'Playa de la Barceloneta', '보케리아 시장': 'Mercado de La Boqueria',
+  '취리히 호수': 'Zürichsee', '그로스뮌스터': 'Grossmünster', '반호프 거리': 'Bahnhofstrasse', '린덴호프 언덕': 'Lindenhof', '니더도르프': 'Niederdorf', '취리히 동물원': 'Zoo Zürich',
+  '하더 쿨름': 'Harder Kulm', '융프라우요흐': 'Jungfraujoch', '라우터브루넨': 'Lauterbrunnen', '그린델발트': 'Grindelwald', '브리엔츠 호수': 'Brienzersee', '툰 호수': 'Thunersee',
+  '벨렝 탑': 'Torre de Belém', '제로니무스 수도원': 'Mosteiro dos Jerónimos', '알파마 지구': 'Alfama', '코메르시우 광장': 'Praça do Comércio', '페나 궁전': 'Palácio da Pena', 'LX 팩토리': 'LX Factory',
+  '타임스 스퀘어': 'Times Square', '센트럴 파크': 'Central Park', '자유의 여신상': 'Statue of Liberty', '브루클린 브리지': 'Brooklyn Bridge', '하이라인 파크': 'The High Line', '엠파이어 스테이트 빌딩': 'Empire State Building',
+  '그리피스 천문대': 'Griffith Observatory', '산타모니카 피어': 'Santa Monica Pier', '할리우드 명예의 거리': 'Hollywood Walk of Fame', '게티 센터': 'Getty Center', '베니스 비치': 'Venice Beach', '유니버설 스튜디오 할리우드': 'Universal Studios Hollywood',
+  '와이키키 비치': 'Waikiki Beach', '다이아몬드 헤드': 'Diamond Head', '진주만': 'Pearl Harbor', '하나우마 베이': 'Hanauma Bay', '누아누 팰리 전망대': 'Nuʻuanu Pali Lookout', '카카아코 공원': 'Kakaʻako Waterfront Park',
+  '투몬 베이': 'Tumon Bay', '투몬 비치 파크': 'Tumon Beach Park', '괌|스페인 광장': 'Plaza de España', '괌 프리미엄 아울렛': 'Guam Premium Outlets', '이파오 비치': 'Ypao Beach', '피티 베이': 'Piti Bay'
+};
+/* 나라 코드 → 현지어 위키백과 언어 */
+function localLangOf(t) {
+  const c = String((t && (t.code || isoCode(t.country))) || '').toUpperCase();
+  if (!c || c === 'KR') return '';
+  if (c === 'JP') return 'ja';
+  if (c === 'CN' || c === 'TW' || c === 'HK' || c === 'MO') return 'zh';
+  return ({ TH: 'th', VN: 'vi', FR: 'fr', IT: 'it', ES: 'es', PT: 'pt', DE: 'de', CH: 'de', AT: 'de', ID: 'id', MY: 'ms', PH: 'en' })[c] || 'en';
+}
+/* 도시 중심 기준 대표 지점(중심 광장 등)의 현지어 표기 */
+const GENERIC_LOCAL = {
+  ja: { '중심 광장': '中心広場', '구시가지 골목': '旧市街の路地', '중앙 시장': '中央市場', '강변 산책로': '川沿いの遊歩道', '전망 좋은 언덕': '展望の丘', '카페 거리': 'カフェ通り' },
+  zh: { '중심 광장': '中心廣場', '구시가지 골목': '老街巷弄', '중앙 시장': '中央市場', '강변 산책로': '河濱步道', '전망 좋은 언덕': '觀景山丘', '카페 거리': '咖啡街' },
+  en: { '중심 광장': 'Central Square', '구시가지 골목': 'Old Town Lanes', '중앙 시장': 'Central Market', '강변 산책로': 'Riverside Walk', '전망 좋은 언덕': 'Scenic Hill', '카페 거리': 'Café Street' }
+};
+const CITY_LOCAL = {
+  '후쿠오카': '福岡', '도쿄': '東京', '오사카': '大阪', '교토': '京都', '삿포로': '札幌', '히로시마': '広島', '오키나와': '沖縄', '나고야': '名古屋', '요코하마': '横浜', '고베': '神戸', '나라': '奈良',
+  '타이베이': '台北', '홍콩': '香港', '마카오': '澳門', '상하이': '上海', '베이징': '北京'
+};
+function genericLocalName(t, city, nm) {
+  const lang = localLangOf(t);
+  const cn = city ? city.name : '';
+  if (!cn || nm.indexOf(cn + ' ') !== 0) return '';
+  const tbl = GENERIC_LOCAL[lang] || GENERIC_LOCAL.en;
+  const suf = tbl[nm.slice(cn.length + 1)];
+  if (!suf) return '';
+  const cl = CITY_LOCAL[cn] || (lang === 'ja' || lang === 'zh' ? '' : '');
+  return cl ? cl + (lang === 'ja' || lang === 'zh' ? '' : ' ') + suf : suf;
+}
+function localNameOf(t, city, a) {
+  if (!localLangOf(t)) return '';
+  const nm = String(a.name || '');
+  const v = a.local || LOCAL_NAMES[(city ? city.name : '') + '|' + nm] || LOCAL_NAMES[nm] || genericLocalName(t, city, nm) || '';
+  return v && v !== nm ? v : '';
+}
+/* 내장 표에 없는 명소는 한국어 위키백과의 다른 언어 링크로 현지어 이름을 찾아 둡니다 (도시마다 한 번). */
+const localFill = {};
+async function fillLocalNames(t, city) {
+  const lang = localLangOf(t);
+  if (!lang || !city) return;
+  const key = t.id + '|' + city.id;
+  if (localFill[key]) return;
+  localFill[key] = true;
+  const todo = city.attractions.filter(function (a) { return !a.local && !localNameOf(t, city, a); }).slice(0, 40);
+  if (!todo.length) return;
+  let changed = 0;
+  for (let i = 0; i < todo.length; i += 20) {
+    const part = todo.slice(i, i + 20);
+    try {
+      const url = 'https://ko.wikipedia.org/w/api.php?action=query&prop=langlinks&lllimit=max&lllang=' + lang +
+        '&redirects=1&format=json&origin=*&titles=' + encodeURIComponent(part.map(function (a) { return a.name; }).join('|'));
+      const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const q = (data && data.query) || {};
+      const alias = {};
+      (q.normalized || []).concat(q.redirects || []).forEach(function (r) { alias[r.to] = alias[r.from] || r.from; });
+      Object.keys(q.pages || {}).forEach(function (k) {
+        const pg = q.pages[k];
+        const ll = pg && pg.langlinks && pg.langlinks[0];
+        if (!ll || !ll['*']) return;
+        const from = alias[pg.title] || pg.title;
+        const a = part.find(function (x) { return x.name === from || x.name === pg.title; });
+        if (a) { a.local = String(ll['*']).replace(/\s*\([^)]*\)\s*$/, '').slice(0, 80); changed++; }
+      });
+    } catch (e) {
+      console.warn('현지어 이름을 불러오지 못했어요', e);
+    }
+  }
+  if (changed) { save(); if (state.ui.tab === 'recommend') renderBody(); }
 }
 async function ensureRecommendations(t) {
   if (!t || !state) return false;
@@ -1457,6 +1589,7 @@ async function ensureRecommendations(t) {
   let touched = false;
   for (let i = 0; i < cs.length; i++) {
     if (await ensureCityAttractions(t, cs[i])) touched = true;
+    fillLocalNames(t, cs[i]);
   }
   return touched;
 }
@@ -1508,7 +1641,8 @@ function normAttr(a) {
     id: a.id || uid(), name: String(a.name || '이름 없는 장소'),
     cat: CATS[a.cat] ? a.cat : '기타',
     lat: Number(a.lat) || 0, lng: Number(a.lng) || 0,
-    desc: a.desc ? String(a.desc).slice(0, 120) : ''
+    desc: a.desc ? String(a.desc).slice(0, 120) : '',
+    local: a.local ? String(a.local).slice(0, 80) : ''
   };
 }
 function citiesOf(t) {
@@ -2809,8 +2943,9 @@ function moveShellHtml(it, day, idx, total, o) {
         ? '<div class="mv-more">' + o.detail +
             '<label class="mv-k" for="memo_' + it.id + '">메모</label>' +
             '<textarea class="mv-memo" id="memo_' + it.id + '" data-memo="' + it.id + '" maxlength="120" rows="2" placeholder="예: 수하물 15kg · 2터미널 · 좌석 23A">' + esc(it.note || '') + '</textarea>' +
+            '<button class="mv-fold" data-act="foldMove" data-id="' + it.id + '" aria-label="접기">' + ICON.up + '<span>접기</span></button>' +
           '</div>'
-        : '<div class="mv-hint">눌러서 자세히 보기</div>') +
+        : '<div class="mv-hint">눌러서 자세히 보기' + ICON.down + '</div>') +
     '</div>' +
     itemActsHtml(it, idx, total) +
   '</div>';
@@ -2849,7 +2984,8 @@ function recommendHtml() {
     const added = inTrip.has(a.name);
     return '<div class="rec">' +
       '<div class="rec-ico cat-' + a.cat + '">' + CATS[a.cat].e + '</div>' +
-      '<div class="rec-main"><div class="rec-name">' + esc(a.name) + '</div>' +
+      '<div class="rec-main"><div class="rec-name">' + esc(a.name) +
+        (localNameOf(t, ac, a) ? ' <span class="rec-local" lang="' + localLangOf(t) + '">' + esc(localNameOf(t, ac, a)) + '</span>' : '') + '</div>' +
       '<div class="rec-desc">' + esc(a.desc || a.cat + ' · ' + a.lat.toFixed(3) + ', ' + a.lng.toFixed(3)) + '</div></div>' +
       '<button class="add-btn' + (added ? ' on' : '') + '" data-act="addRec" data-i="' + idx + '">' +
       (added ? ICON.check + ' 담김' : ICON.plus + ' 담기') + '</button>' +
@@ -5654,6 +5790,12 @@ $('#tabBody').addEventListener('click', function (e) {
   else if (act === 'down') { moveItem(id, 1); }
   else if (act === 'day') { openDayPicker(id); }
   else if (act === 'edit') { openEditSchedule(id); }
+  else if (act === 'foldMove') {
+    openMoves.delete(id);
+    renderBody();
+    const card = document.querySelector('[data-item="' + id + '"]');
+    if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
   else if (act === 'del') { deleteItem(id); }
   else if (act === 'goRecommend') { state.ui.tab = 'recommend'; save(); renderTabs(); renderBody(); }
   else if (act === 'openAdd') { openAddSchedule(); }
