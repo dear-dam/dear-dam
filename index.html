@@ -185,7 +185,9 @@
   }
   .fab:active{background:#F2F4F6;}
   .share-card{display:flex; align-items:center; gap:12px; padding:12px 14px; background:#F7F8FA; border-radius:14px;}
-  .share-flag{font-size:28px; line-height:1;}
+  .share-flag{font-size:28px; line-height:1; background:#fff;}
+  .flag-mini svg{width:18px;height:13.5px;border-radius:2px;display:block;box-shadow:0 0 0 .5px rgba(0,0,0,.1);}
+  .flag-mini .flag-emoji{font-size:15px;}
   .share-main{min-width:0;}
   .share-main b{display:block; font-size:16px; font-weight:750;}
   .share-main small{font-size:12px; color:var(--t2);}
@@ -197,7 +199,7 @@
   .share-opt-t small{font-size:11.5px; color:var(--t3);}
   .share-link{font-size:12.5px; color:var(--t2);}
   .share-days{margin-top:12px; display:flex; flex-direction:column; gap:8px;}
-  .share-day{display:flex; align-items:baseline; gap:8px; font-size:13px;}
+  .share-day{display:flex; align-items:center; gap:8px; font-size:13px;}
   .share-day .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto; transform:translateY(-1px);}
   .share-day b{flex:0 0 auto; font-weight:700;}
   .share-day span:last-child{color:var(--t2); min-width:0;}
@@ -385,6 +387,11 @@
   .mini:active{background:#F2F4F6; color:#4E5968;}
   .mini svg{width:15px;height:15px;}
   .mini[disabled]{opacity:.28;}
+  .ic{width:1.2em;height:1.2em;vertical-align:-0.24em;flex:0 0 auto;display:inline-block;}
+  .rec-ico .ic{width:26px;height:26px;}
+  .exp-badge .ic,.apt-ico .ic{width:20px;height:20px;}
+  .mv-num .ic{width:19px;height:19px;}
+  .map-pin.mv-apt .ic,.fb-apt .ic{width:15px;height:15px;filter:brightness(0) invert(1);}
   .leg{
     position:relative; display:flex; align-items:center; gap:6px;
     padding:3px 0 3px 37px; height:28px; font-size:11px; color:#A2ABB6; font-weight:600;
@@ -421,6 +428,20 @@
   .mv-num{font-size:13px; background:#E9F2FF;}
   .stop.mv.transit .mv-num{background:#E6F7EF;}
   .mv-name{display:flex; align-items:center; gap:6px; flex-wrap:wrap;}
+  .stop.mv{cursor:pointer;}
+  .mv-arr{font-style:normal; color:#B0B8C1; font-weight:600;}
+  .mv-t{font-size:14px; font-weight:750; color:var(--t1); font-variant-numeric:tabular-nums;}
+  .mv-sub{font-size:12px; color:var(--t2); font-weight:600; margin-left:2px;}
+  .mv-hint{font-size:10.5px; color:#B0B8C1; margin-top:4px;}
+  .stop.mv.open .mv-hint{display:none;}
+  .mv-more{margin-top:10px; padding-top:10px; border-top:1px dashed #E5E8EB; cursor:auto;}
+  .mv-k{display:block; font-size:10.5px; font-weight:700; color:#98A2AE; margin:8px 0 2px;}
+  .mv-k:first-child{margin-top:0;}
+  .mv-k small{font-weight:500; color:#B0B8C1;}
+  .mv-v{font-size:13px; font-weight:650; color:#333D4B;}
+  .mv-chips{display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;}
+  .mv-memo{width:100%; margin-top:2px; border:1px solid #E5E8EB; border-radius:10px; padding:8px 10px; font-size:14px; line-height:1.4; resize:none; background:#FAFBFC;}
+  .mv-memo:focus{outline:none; border-color:var(--blue); background:#fff;}
   .mv-code{font-size:11px; font-weight:800; color:#2B6FD6; background:#EEF4FF; padding:1.5px 6px; border-radius:6px; font-variant-numeric:tabular-nums; letter-spacing:0;}
   .mv-times{display:flex; align-items:center; gap:5px; margin-top:5px; flex-wrap:wrap;}
   .mv-arrow{color:#B0B8C1; font-size:10.5px; font-weight:700;}
@@ -679,7 +700,7 @@
 <div class="app" id="app">
   <header class="hdr" id="hdr">
     <button class="trip-btn" id="tripBtn" aria-label="여행 선택">
-      <span class="flag-box" id="tripFlag">🇯🇵</span>
+      <span class="flag-box" id="tripFlag"></span>
       <span class="trip-txt">
         <b id="tripName">후쿠오카</b>
         <small id="tripSub">일본 · 2일 일정</small>
@@ -962,21 +983,39 @@ function shortRange(t) {
 /* =====================================================================
    1. 데이터
    ===================================================================== */
+/* 직접 그린 작은 아이콘 (이모지 대신) */
+const PIC = (function () {
+  const w = (b) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + b + '</svg>';
+  return {
+    plane: w('<path fill="#1B7CFC" d="M21.2 3.1c-.9-.9-2.3-.8-3.2.1l-3.6 3.6L5.6 4.2c-.4-.1-.8 0-1.1.3l-.8.8 7.2 4.1-3.6 3.6-2.6-.5-1.2 1.2 3.3 1.9 1.9 3.3 1.2-1.2-.5-2.6 3.6-3.6 4.1 7.2.8-.8c.3-.3.4-.7.3-1.1l-2.6-8.8L21.1 6.3c.9-.9 1-2.3.1-3.2z"/><path fill="#7DB3FF" d="M14.4 6.8l2.2.7-3.3 3.3-1.6-.9z"/>'),
+    train: w('<rect x="5" y="3" width="14" height="14" rx="4" fill="#00B26B"/><rect x="7.3" y="5.6" width="9.4" height="4.6" rx="1.4" fill="#E6FFF3"/><circle cx="8.8" cy="13.3" r="1.3" fill="#fff"/><circle cx="15.2" cy="13.3" r="1.3" fill="#fff"/><path d="M8 17l-2.2 4M16 17l2.2 4" stroke="#00894F" stroke-width="1.8" stroke-linecap="round"/>'),
+    landmark: w('<path fill="#FF7A59" d="M12 2.8l9 4.6H3z"/><rect x="3.5" y="8.6" width="17" height="1.8" rx=".6" fill="#FF9B80"/><rect x="5.3" y="11" width="2.4" height="7" rx=".6" fill="#FFB49F"/><rect x="10.8" y="11" width="2.4" height="7" rx=".6" fill="#FFB49F"/><rect x="16.3" y="11" width="2.4" height="7" rx=".6" fill="#FFB49F"/><rect x="3" y="18.6" width="18" height="2.6" rx=".8" fill="#FF7A59"/>'),
+    food: w('<path d="M15 2.5l-3.5 8M19 3.5l-5 7" stroke="#A47148" stroke-width="1.6" stroke-linecap="round"/><path fill="#FF9F1C" d="M3 11h18c0 4.6-3.6 8.3-8 8.6V21h-2v-1.4C6.6 19.3 3 15.6 3 11z"/><path fill="#FFD08A" d="M5.2 13c1.7.6 3.6-.6 5.2 0s3.3.6 5 0 2.4-.4 3.4 0" stroke="#FFD08A" stroke-width="1.2" fill-opacity="0"/>'),
+    cafe: w('<path fill="#A47148" d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16" stroke="#A47148" stroke-width="1.8" fill="none"/><path d="M8 3.5c-.8 1 .8 2-.1 3M12 3.5c-.8 1 .8 2-.1 3" stroke="#C9A27E" stroke-width="1.5" stroke-linecap="round" fill="none"/><rect x="3" y="20" width="14" height="1.6" rx=".8" fill="#D8BFA6"/>'),
+    shop: w('<path fill="#7B61FF" d="M5 8h14l-1 12.2a1.6 1.6 0 0 1-1.6 1.4H7.6A1.6 1.6 0 0 1 6 20.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10" stroke="#5A3FE0" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="9" cy="10.4" r="1" fill="#fff"/><circle cx="15" cy="10.4" r="1" fill="#fff"/>'),
+    leaf: w('<path fill="#00B26B" d="M20.5 3.5C12 3.5 4.5 7.5 4.5 14.5c0 2.2.9 4 2.2 5.2 9.3-.6 13.8-6.7 13.8-16.2z"/><path d="M4 21c3-5 6.5-8.5 11-11" stroke="#00894F" stroke-width="1.6" fill="none" stroke-linecap="round"/>'),
+    bed: w('<rect x="2.5" y="5" width="2.4" height="15" rx="1" fill="#E64980"/><path fill="#F27BA5" d="M4.5 12h15a2 2 0 0 1 2 2v3h-17z"/><rect x="5.5" y="8.6" width="5.6" height="3.4" rx="1.4" fill="#FFD3E3"/><path d="M4.5 17h17v3h-2.2v-1.4H4.5z" fill="#E64980"/>'),
+    pin: w('<path fill="#98A2AE" d="M12 2.5a7 7 0 0 0-7 7c0 5 7 12 7 12s7-7 7-12a7 7 0 0 0-7-7z"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/>'),
+    pinRed: w('<path fill="#FF5B5B" d="M12 2.5a7 7 0 0 0-7 7c0 5 7 12 7 12s7-7 7-12a7 7 0 0 0-7-7z"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/>'),
+    ticket: w('<path fill="#00B26B" d="M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5V14a2 2 0 0 0 0-4z"/><path d="M15 7v10" stroke="#E6FFF3" stroke-width="1.4" stroke-dasharray="1.6 1.6"/><path fill="#E6FFF3" d="M9 8.8l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L6.1 10.9l2-.3z"/>'),
+    clock: w('<circle cx="12" cy="12" r="9" fill="#FF9500"/><path d="M12 7v5.2l3.3 2" stroke="#fff" stroke-width="1.9" fill="none" stroke-linecap="round"/>')
+  };
+})();
 const CATS = {
-  '관광': { e: '🏛', c: '#FF7A59' },
-  '맛집': { e: '🍜', c: '#FF9F1C' },
-  '카페': { e: '☕', c: '#A47148' },
-  '쇼핑': { e: '🛍', c: '#7B61FF' },
-  '자연': { e: '🌿', c: '#00B26B' },
-  '교통': { e: '🚉', c: '#1B7CFC' },
-  '숙소': { e: '🏨', c: '#E64980' },
-  '기타': { e: '📍', c: '#98A2AE' }
+  '관광': { e: PIC.landmark, c: '#FF7A59' },
+  '맛집': { e: PIC.food, c: '#FF9F1C' },
+  '카페': { e: PIC.cafe, c: '#A47148' },
+  '쇼핑': { e: PIC.shop, c: '#7B61FF' },
+  '자연': { e: PIC.leaf, c: '#00B26B' },
+  '교통': { e: PIC.train, c: '#1B7CFC' },
+  '숙소': { e: PIC.bed, c: '#E64980' },
+  '기타': { e: PIC.pin, c: '#98A2AE' }
 };
 const CAT_KEYS = Object.keys(CATS);
 const EXP_CATS = [
-  { name: '항공권', color: '#1B7CFC', e: '✈️' },
-  { name: '숙소', color: '#7B61FF', e: '🏨' },
-  { name: '여가', color: '#00B26B', e: '🎡' }
+  { name: '항공권', color: '#1B7CFC', e: PIC.plane },
+  { name: '숙소', color: '#7B61FF', e: PIC.bed },
+  { name: '여가', color: '#00B26B', e: PIC.ticket }
 ];
 const DAY_COLORS = ['#FF5B5B', '#7B61FF', '#1B7CFC', '#00B26B', '#FF9500', '#FF4E9B'];
 const dayColor = (d) => DAY_COLORS[(d - 1) % DAY_COLORS.length];
@@ -1944,10 +1983,11 @@ function flagSvg(value) {
   const code = isoCode(value) || '';
   /* 이모지 국기가 가장 정확합니다. iPhone·macOS·Android 모두 공식 국기로 그려 주고,
      약식 SVG는 이모지가 없는 환경에서만 씁니다. */
-  const em = emojiFlag(code);
-  if (em) return '<span class="flag-emoji" aria-hidden="true">' + em + '</span>';
+  /* 직접 그린 국기를 먼저 씁니다. 일부 기기·앱은 국기 이모지를 「JP」 같은 글자로 보여 주기 때문이에요. */
   const body = code && FLAGS[code];
   if (body) return '<svg viewBox="0 0 40 30" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + body + '</svg>';
+  const em = emojiFlag(code);
+  if (em) return '<span class="flag-emoji" aria-hidden="true">' + em + '</span>';
   return '<svg viewBox="0 0 40 30" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="40" height="30" fill="#EDF1F6"/><circle cx="20" cy="15" r="8" fill="none" stroke="#B0BAC6" stroke-width="1.6"/><path d="M12 15h16M20 7c3.4 4 3.4 12 0 16M20 7c-3.4 4-3.4 12 0 16" fill="none" stroke="#B0BAC6" stroke-width="1.6"/></svg>';
 }
 
@@ -2137,7 +2177,7 @@ const MapView = {
       const marker = L.marker([p.lat, p.lng], {
         icon: L.divIcon({
           className: '',
-          html: '<div class="map-pin mv-apt ' + p.type + '">' + (p.type === 'flight' ? '✈️' : '🚆') + '</div>',
+          html: '<div class="map-pin mv-apt ' + p.type + '">' + (p.type === 'flight' ? PIC.plane : PIC.train) + '</div>',
           iconSize: [24, 24], iconAnchor: [12, 12]
         }),
         zIndexOffset: 900,
@@ -2189,7 +2229,7 @@ const MapView = {
     nearMovePoints(t).forEach((p) => {
       const px = proj.x(p.lng), py = proj.y(p.lat);
       if (px < 10 || px > W - 10 || py < 10 || py > H - 10) return;
-      pins += '<button class="fb-apt" style="left:' + px.toFixed(1) + 'px;top:' + py.toFixed(1) + 'px" data-apt="' + p.itemId + '" data-which="' + p.which + '" title="' + esc(p.title + (p.addr ? ' · ' + p.addr : '')) + '" aria-label="' + esc(p.title) + '">' + (p.type === 'flight' ? '✈️' : '🚆') + '</button>';
+      pins += '<button class="fb-apt" style="left:' + px.toFixed(1) + 'px;top:' + py.toFixed(1) + 'px" data-apt="' + p.itemId + '" data-which="' + p.which + '" title="' + esc(p.title + (p.addr ? ' · ' + p.addr : '')) + '" aria-label="' + esc(p.title) + '">' + (p.type === 'flight' ? PIC.plane : PIC.train) + '</button>';
     });
     $('#fbPins').innerHTML = pins;
   }
@@ -2558,7 +2598,7 @@ function itineraryHtml() {
   /* 아직 안 묶었는데 Day 1에 +1일 도착 항공이 있으면 원탭 합치기 배너 */
   const mergeBanner = (!t.mergeDay1 && t.startDate && hasPlusOneArrival(t))
     ? '<div class="merge-banner">' +
-        '<span class="mb-ico">✈️</span>' +
+        '<span class="mb-ico">' + PIC.plane + '</span>' +
         '<span class="mb-txt"><b>+1일 비행이 있어요</b><small>Day 1을 ' + mdText(t.startDate) + '-' + mdText(addDaysISO(t.startDate, 1)) + '로 묶어요</small></span>' +
         '<button class="mb-go" data-act="mergeDay1">묶기</button>' +
       '</div>'
@@ -2626,7 +2666,7 @@ function layoverCardHtml(it, day, idx, total) {
       '<span class="mv-leg-c">' + esc(l.code || '경유') + '</span>' +
       (Number(l.arrOffset) ? '<span class="mv-day">' + dayOffsetText(l.arrOffset) + '</span>' : '') +
       (s.seg1 ? '<span class="mv-leg-d">' + durText(s.seg1) + '</span>' : '') + '</div>');
-    legLines.push('<div class="mv-wait">🛫 ' + esc(viaLabel) + ' 경유 ' + durText(s.wait) +
+    legLines.push('<div class="mv-wait">' + PIC.clock + ' ' + esc(viaLabel) + ' 경유 ' + durText(s.wait) +
       (l.depTime ? '<span class="mv-wait-t">' + esc(l.arrTime) + ' → ' + esc(l.depTime) + '</span>' : '') + '</div>');
     legLines.push('<div class="mv-leg"><span class="mv-leg-k">2구간</span>' +
       '<span class="mv-leg-t">' + esc(l.depTime) + '</span>' +
@@ -2640,19 +2680,19 @@ function layoverCardHtml(it, day, idx, total) {
   let addrHtml = '';
   if (fromC && it.fromAddr) addrHtml += '<div class="mv-addr">출발 · ' + esc(it.fromAddr) + '</div>';
   if (toC && it.toAddr) addrHtml += '<div class="mv-addr">도착 · ' + esc(it.toAddr) + '</div>';
-  const name = esc(it.airline || '항공편') + (it.flightNo ? '<span class="mv-code">' + esc(it.flightNo) + '</span>' : '');
-  return '<div class="stop mv flight" data-item="' + it.id + '">' +
-    '<div class="num mv-num">✈️</div>' +
-    '<div class="stop-main">' +
-      '<div class="stop-name mv-name">' + name + '</div>' +
-      (times.length || sdChipHtml(it, day) ? '<div class="mv-times">' + sdChipHtml(it, day) + times.join('') + '</div>' : '') +
-      route +
+  const tzTxt = Number(it.tzDiffMin) ? '시차 ' + tzDiffText(it.tzDiffMin) : '';
+  return moveShellHtml(it, day, idx, total, {
+    sub: s.flight ? '비행 ' + durText(s.flight) : '',
+    via: viaLabel,
+    detail: '<div class="mv-k">항공편</div><div class="mv-v">' + esc([it.airline, it.flightNo].filter(Boolean).join(' ') || '항공편') +
+        (it.flightNo2 ? ' · 2구간 ' + esc(it.flightNo2) : '') + '</div>' +
+      '<div class="mv-k">출발 · 도착 <small>누르면 지도에서 보여요</small></div>' + route +
       (legLines.length ? '<div class="mv-legs">' + legLines.join('') + '</div>' : '') +
-      addrHtml +
-      (it.note ? '<div class="stop-note">' + esc(it.note) + '</div>' : '') +
-    '</div>' +
-    itemActsHtml(it, idx, total) +
-  '</div>';
+      '<div class="mv-chips">' + (s.total ? '<span class="mv-dur">총 ' + durText(s.total) + '</span>' : '') +
+        (s.wait ? '<span class="mv-flight">경유 대기 ' + durText(s.wait) + '</span>' : '') +
+        (tzTxt ? '<span class="mv-tz">' + tzTxt + '</span>' : '') + '</div>' +
+      addrHtml
+  });
 }
 
 /* 장소 일정 카드 */
@@ -2723,17 +2763,54 @@ function moveCardHtml(it, day, idx, total) {
   let addrHtml = '';
   if (fromC && it.fromAddr) addrHtml += '<div class="mv-addr">출발 · ' + esc(it.fromAddr) + '</div>';
   if (toC && it.toAddr) addrHtml += '<div class="mv-addr">도착 · ' + esc(it.toAddr) + '</div>';
-  const name = isF
-    ? esc(it.airline || '항공편') + (it.flightNo ? '<span class="mv-code">' + esc(it.flightNo) + '</span>' : '')
-    : esc(it.line || '대중교통');
-  return '<div class="stop mv ' + (isF ? 'flight' : 'transit') + '" data-item="' + it.id + '">' +
-    '<div class="num mv-num">' + (isF ? '✈️' : '🚆') + '</div>' +
+  const tzTxt = Number(it.tzDiffMin) ? '시차 ' + tzDiffText(it.tzDiffMin) : '';
+  const head = isF ? [it.airline, it.flightNo].filter(Boolean).join(' ') : (it.line || '');
+  return moveShellHtml(it, day, idx, total, {
+    sub: it.durationMin ? (isF ? '비행 ' : '') + durText(it.durationMin) : '',
+    detail: (head ? '<div class="mv-k">' + (isF ? '항공편' : '노선') + '</div><div class="mv-v">' + esc(head) + '</div>' : '') +
+      (route ? '<div class="mv-k">출발 · 도착 <small>누르면 지도에서 보여요</small></div>' + route : '') +
+      (tzTxt ? '<div class="mv-chips"><span class="mv-tz">' + tzTxt + '</span></div>' : '') +
+      addrHtml
+  });
+}
+
+/* 출발·도착지 짧은 이름: 인천국제공항 (ICN) → 인천 */
+function placeShortName(name, code) {
+  const cd = String(code || '').toUpperCase();
+  const apt = cd ? AIRPORTS.find(function (a) { return a.code === cd; }) : null;
+  if (apt && apt.city) return apt.city;
+  let n = String(name || '').trim();
+  n = n.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*(국제)?\s*공항$/, '').replace(/\s+(International\s+)?Airport$/i, '').trim();
+  return n || String(name || '').trim();
+}
+
+/* 항공·대중교통 카드 틀: 접으면 「인천 → 히로시마」와 시간만, 누르면 상세와 메모 */
+const openMoves = new Set();
+function moveShellHtml(it, day, idx, total, o) {
+  const isF = it.type === 'flight';
+  const open = openMoves.has(it.id);
+  const from = placeShortName(it.fromName || it.from, it.fromCode);
+  const to = placeShortName(it.toName || it.to, it.toCode);
+  const title = (from || to)
+    ? esc(from || '출발') + '<i class="mv-arr">→</i>' + esc(to || '도착')
+    : esc(isF ? ([it.airline, it.flightNo].filter(Boolean).join(' ') || '항공편') : (it.line || '대중교통'));
+  const times = [];
+  if (it.startTime) times.push('<span class="mv-t">' + esc(it.startTime) + '</span>');
+  if (it.startTime && it.endTime) times.push('<span class="mv-arrow">→</span>');
+  if (it.endTime) times.push('<span class="mv-t">' + esc(it.endTime) + '</span>');
+  if (Number(it.endOffset)) times.push('<span class="mv-day">' + dayOffsetText(it.endOffset) + '</span>');
+  if (o.sub) times.push('<span class="mv-sub">' + esc(o.sub) + (o.via ? ' · ' + esc(o.via) + ' 경유' : '') + '</span>');
+  return '<div class="stop mv ' + (isF ? 'flight' : 'transit') + (open ? ' open' : '') + '" data-item="' + it.id + '" role="button" aria-expanded="' + open + '">' +
+    '<div class="num mv-num">' + (isF ? PIC.plane : PIC.train) + '</div>' +
     '<div class="stop-main">' +
-      '<div class="stop-name mv-name">' + name + '</div>' +
+      '<div class="stop-name mv-name">' + title + '</div>' +
       (times.length || sdChipHtml(it, day) ? '<div class="mv-times">' + sdChipHtml(it, day) + times.join('') + '</div>' : '') +
-      route +
-      addrHtml +
-      (it.note ? '<div class="stop-note">' + esc(it.note) + '</div>' : '') +
+      (open
+        ? '<div class="mv-more">' + o.detail +
+            '<label class="mv-k" for="memo_' + it.id + '">메모</label>' +
+            '<textarea class="mv-memo" id="memo_' + it.id + '" data-memo="' + it.id + '" maxlength="120" rows="2" placeholder="예: 수하물 15kg · 2터미널 · 좌석 23A">' + esc(it.note || '') + '</textarea>' +
+          '</div>'
+        : '<div class="mv-hint">눌러서 자세히 보기</div>') +
     '</div>' +
     itemActsHtml(it, idx, total) +
   '</div>';
@@ -3091,7 +3168,7 @@ function openTripDates() {
     '<input class="field" id="tdEnd" type="date" value="' + esc(t.endDate) + '">' +
     '<div class="opt-card">' +
       '<label class="opt-row"><input type="checkbox" id="tdMerge"' + (t.mergeDay1 ? ' checked' : '') + '>' +
-        '<span><b>✈️ 첫날 +1일 합치기</b>' +
+        '<span><b>' + PIC.plane + ' 첫날 +1일 합치기</b>' +
         '<small>밤 비행으로 다음 날 도착하면 Day 1을 3/4-3/5처럼 이틀로 묶어요</small></span></label>' +
       '<label class="opt-row" id="tdMergeSubRow"' + (t.mergeDay1 ? ' hidden' : '') + '>' +
         '<input type="checkbox" id="tdMergeMove" checked>' +
@@ -3716,7 +3793,7 @@ function openAddSchedule(seed) {
   function aptRow(a, which, i) {
     const act = 'pick' + capOf(which) + 'Airport';
     return '<button class="res-row" data-act="' + act + '" data-i="' + i + '">' +
-      '<span class="apt-ico">✈️</span>' +
+      '<span class="apt-ico">' + PIC.plane + '</span>' +
       '<span class="res-main"><b>' + esc(a.name) + '<span class="code">' + esc(a.code) + '</span></b>' +
       '<small>' + esc(a.city + ' · ' + a.country + ' · ' + a.addr) + '</small></span></button>';
   }
@@ -3725,7 +3802,7 @@ function openAddSchedule(seed) {
     const nm = placeNameFrom(r) || '이름 없는 장소';
     const sub = String(r.display_name || '').replace(/, /g, ' · ').slice(0, 88);
     return '<button class="res-row" data-act="' + act + '" data-i="' + i + '">' +
-      '<span class="apt-ico' + (mode === 'transit' ? ' transit' : '') + '">' + (mode === 'transit' ? '🚆' : '📍') + '</span>' +
+      '<span class="apt-ico' + (mode === 'transit' ? ' transit' : '') + '">' + (mode === 'transit' ? PIC.train : PIC.pinRed) + '</span>' +
       '<span class="res-main"><b>' + esc(nm) + '</b><small>' + esc(sub) + '</small></span></button>';
   }
   function fillResults(which, opt) {
@@ -4109,7 +4186,7 @@ function openAddSchedule(seed) {
 
   function typeTabs() {
     return '<div class="type-tabs">' +
-      [['place', '📍 장소'], ['flight', '✈️ 항공'], ['transit', '🚆 대중교통']].map(function (x) {
+      [['place', PIC.pinRed + ' 장소'], ['flight', PIC.plane + ' 항공'], ['transit', PIC.train + ' 대중교통']].map(function (x) {
         return '<button class="chip' + (x[0] === mode ? ' on' : '') + '" data-act="type" data-v="' + x[0] + '">' + x[1] + '</button>';
       }).join('') + '</div>';
   }
@@ -4121,7 +4198,7 @@ function openAddSchedule(seed) {
   }
   function cityChipsHtml() {
     return citiesOf(t).map(function (c) {
-      return '<button class="chip' + (c.id === cityId ? ' on' : '') + '" data-act="pickCity" data-id="' + c.id + '">📍 ' + esc(c.name) + '</button>';
+      return '<button class="chip' + (c.id === cityId ? ' on' : '') + '" data-act="pickCity" data-id="' + c.id + '">' + PIC.pinRed + ' ' + esc(c.name) + '</button>';
     }).join('') + '<button class="chip add" data-act="addCityHere">+ 새 도시</button>';
   }
   /* Day 1을 이틀로 묶었을 때: 3/4 일정인지 3/5 일정인지 */
@@ -5532,12 +5609,28 @@ $('#tabs').addEventListener('click', function (e) {
   if (state.ui.tab === 'recommend') ensureRecommendations(trip());
 });
 
+let memoTimer = null;
+$('#tabBody').addEventListener('input', function (e) {
+  const ta = e.target.closest('[data-memo]');
+  if (!ta) return;
+  const it = trip().itinerary.find(function (i) { return i.id === ta.dataset.memo; });
+  if (!it) return;
+  it.note = ta.value.slice(0, 120);
+  clearTimeout(memoTimer);
+  memoTimer = setTimeout(save, 400);
+});
 $('#tabBody').addEventListener('click', function (e) {
   const el = e.target.closest('[data-act]');
   if (!el) {
     /* 항공·대중교통 카드를 탭하면 그 구간의 공항·역 위치로 지도 이동 */
+    if (e.target.closest('.mv-more')) return;
     const mv = e.target.closest('.stop.mv');
-    if (mv && mv.dataset.item) focusMoveCard(mv.dataset.item);
+    if (mv && mv.dataset.item) {
+      const id0 = mv.dataset.item;
+      if (openMoves.has(id0)) openMoves.delete(id0);
+      else { openMoves.add(id0); focusMoveCard(id0); }
+      renderBody();
+    }
     return;
   }
   const act = el.dataset.act;
@@ -5692,7 +5785,7 @@ function openShareTrip(tripId) {
   function body() {
     const n = t.itinerary.length;
     return '<div class="share-card">' +
-        '<div class="share-flag">' + esc(t.flag || '🧳') + '</div>' +
+        '<div class="share-flag flag-box">' + flagSvg(t.code || t.country) + '</div>' +
         '<div class="share-main"><b>' + esc(t.region) + '</b><small>' + esc(t.country) + ' · ' + dayCount(t) + '일 · 일정 ' + n + '개' +
         (t.startDate ? ' · ' + esc(t.startDate.slice(5).replace('-', '/')) + (t.endDate && t.endDate !== t.startDate ? '–' + esc(t.endDate.slice(5).replace('-', '/')) : '') : '') + '</small></div>' +
       '</div>' +
@@ -5768,7 +5861,7 @@ async function handleShareLink() {
   }
   if (days > 6) preview += '<p class="hint">… Day ' + days + '까지 있어요</p>';
   Sheet.open('공유받은 여행',
-    '<div class="share-card"><div class="share-flag">' + esc(shared.flag || '🧳') + '</div>' +
+    '<div class="share-card"><div class="share-flag flag-box">' + flagSvg(shared.code || shared.country) + '</div>' +
       '<div class="share-main"><b>' + esc(shared.region) + '</b><small>' + esc(shared.country) + ' · ' + days + '일 · 일정 ' + shared.itinerary.length + '개' +
       (shared.expenses.length ? ' · 경비 ' + shared.expenses.length + '건' : '') + '</small></div></div>' +
     '<div class="share-days">' + preview + '</div>' +
@@ -5817,7 +5910,7 @@ function openMoveTrips() {
         '일정은 브라우저마다 따로 저장돼요. 이 링크를 다른 브라우저(Safari, 피클 앱, 다른 휴대폰)에서 열면 ' +
         '지금 여행 <b>' + n + '개</b>가 일정·경비까지 그대로 옮겨져요.</p>' +
       '<div class="share-days">' + state.trips.map(function (t) {
-        return '<div class="share-day"><span>' + esc(t.flag || '🧳') + '</span><b>' + esc(t.region) + '</b><span>' + esc(t.country) + ' · 일정 ' + t.itinerary.length + '개</span></div>';
+        return '<div class="share-day"><span class="flag-mini">' + flagSvg(t.code || t.country) + '</span><b>' + esc(t.region) + '</b><span>' + esc(t.country) + ' · 일정 ' + t.itinerary.length + '개</span></div>';
       }).join('') + '</div>' +
       '<div style="height:14px"></div>' +
       (link
@@ -5862,7 +5955,7 @@ async function handleMoveLink(code) {
   Sheet.open('여행 가져오기',
     '<p style="font-size:13.5px; color:#6B7684; line-height:1.55; margin:2px 2px 14px">다른 브라우저에서 보낸 여행 <b>' + incoming.length + '개</b>를 가져와요.</p>' +
     '<div class="share-days">' + incoming.map(function (t) {
-      return '<div class="share-day"><span>' + esc(t.flag || '🧳') + '</span><b>' + esc(t.region) + '</b><span>' + esc(t.country) + ' · 일정 ' + t.itinerary.length + '개</span></div>';
+      return '<div class="share-day"><span class="flag-mini">' + flagSvg(t.code || t.country) + '</span><b>' + esc(t.region) + '</b><span>' + esc(t.country) + ' · 일정 ' + t.itinerary.length + '개</span></div>';
     }).join('') + '</div>' +
     '<div style="height:14px"></div>' +
     (mine.length
