@@ -184,6 +184,28 @@
     box-shadow:0 3px 12px rgba(15,23,42,.18);
   }
   .fab:active{background:#F2F4F6;}
+  .fab.on{color:var(--blue);}
+  .fab.live{background:var(--blue); color:#fff;}
+  .me-dot{width:18px;height:18px;border-radius:50%;background:#1B7CFC;border:3px solid #fff;
+    box-shadow:0 0 0 6px rgba(27,124,252,.22),0 2px 6px rgba(0,0,0,.3);}
+  .fb-me{position:absolute; transform:translate(-50%,-50%); z-index:6; pointer-events:none;}
+  .share-card{display:flex; align-items:center; gap:12px; padding:12px 14px; background:#F7F8FA; border-radius:14px;}
+  .share-flag{font-size:28px; line-height:1;}
+  .share-main{min-width:0;}
+  .share-main b{display:block; font-size:16px; font-weight:750;}
+  .share-main small{font-size:12px; color:var(--t2);}
+  .share-opt{display:flex; align-items:center; gap:10px; width:100%; padding:10px 4px; text-align:left;}
+  .share-check{width:22px;height:22px;border-radius:7px;border:1.5px solid #D1D6DB;display:grid;place-items:center;color:transparent;flex:0 0 auto;}
+  .share-check svg{width:14px;height:14px;}
+  .share-opt.on .share-check{background:var(--blue); border-color:var(--blue); color:#fff;}
+  .share-opt-t b{display:block; font-size:14px; font-weight:650;}
+  .share-opt-t small{font-size:11.5px; color:var(--t3);}
+  .share-link{font-size:12.5px; color:var(--t2);}
+  .share-days{margin-top:12px; display:flex; flex-direction:column; gap:8px;}
+  .share-day{display:flex; align-items:baseline; gap:8px; font-size:13px;}
+  .share-day .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto; transform:translateY(-1px);}
+  .share-day b{flex:0 0 auto; font-weight:700;}
+  .share-day span:last-child{color:var(--t2); min-width:0;}
   .fab svg{width:19px;height:19px;}
   .leaflet-container{font-family:inherit; background:#F4F2EC !important;}
   .leaflet-control-attribution{font-size:9px !important; background:rgba(255,255,255,.75) !important; padding:1px 5px !important;}
@@ -687,6 +709,7 @@
     <div class="legend" id="legend"></div>
     <div class="map-credit" id="mapCredit">지도 © Google</div>
     <div class="map-fabs">
+      <button class="fab" id="locBtn" aria-label="내 위치" aria-pressed="false"></button>
       <button class="fab" id="fitBtn" aria-label="지도 맞춤"></button>
       <button class="fab" id="mapAddBtn" aria-label="장소 검색"></button>
     </div>
@@ -1650,7 +1673,9 @@ function normalizeTrip(t) {
       amount: Math.max(0, Number(e.amount) || 0),
       date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? e.date : todayISO()
     })) : [],
-    days: Math.max(1, parseInt(t.days, 10) || 1)
+    days: Math.max(1, parseInt(t.days, 10) || 1),
+    /* 친구에게 받은 여행이면 원래 여행의 id (같은 여행을 다시 받으면 바꿔 끼우기용) */
+    sharedFrom: String(t.sharedFrom || '').slice(0, 40)
   };
   if (out.startDate && out.endDate && nightsBetween(out.startDate, out.endDate) < 0) out.endDate = out.startDate;
   if (out.startDate && !out.endDate) out.endDate = out.startDate;
@@ -1872,6 +1897,8 @@ const ICON = {
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10l6 6 6-6"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2M6.5 7l.8 12.2a1.5 1.5 0 0 0 1.5 1.3h6.4a1.5 1.5 0 0 0 1.5-1.3L17.5 7"/><path d="M10 11v6M14 11v6"/></svg>',
   edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 8l2 2"/></svg>',
+  locate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>',
   cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>',
   arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>',
@@ -2067,6 +2094,7 @@ const MapView = {
   render() {
     if (this.mode === 'leaflet') this.renderLeaflet();
     else if (this.mode === 'fallback') this.renderFallback();
+    if (typeof Locate !== 'undefined' && Locate.on) Locate.draw();
   },
 
   renderLeaflet() {
@@ -5283,6 +5311,8 @@ function openExpense(editId) {
 function openMore() {
   const t = trip();
   Sheet.open('더보기',
+    '<button class="menu-row" data-act="share"><span class="mi">' + ICON.share + '</span>이 여행 친구에게 공유' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
+    '<div class="divider" style="margin:12px -16px"></div>' +
     '<button class="menu-row" data-act="export"><span class="mi">' + ICON.download + '</span>백업 내보내기 (JSON)' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
     '<button class="menu-row" data-act="import"><span class="mi">' + ICON.upload + '</span>백업 불러오기' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
     '<div class="divider" style="margin:12px -16px"></div>' +
@@ -5292,7 +5322,8 @@ function openMore() {
     '<div class="safe-note">' + ICON.info + '<span>모든 데이터는 이 브라우저에만 저장돼요. 서버로 보내지 않습니다. 현재 여행: ' + esc(t.country) + ' · ' + esc(t.region) + ' · 일정 ' + t.itinerary.length + '곳 · 지출 ' + t.expenses.length + '건</span></div>');
 
   sheetClickHandler = function (act) {
-    if (act === 'export') { exportJSON(); Sheet.close(); }
+    if (act === 'share') { openShareTrip(t.id); }
+    else if (act === 'export') { exportJSON(); Sheet.close(); }
     else if (act === 'import') { $('#importFile').click(); }
     else if (act === 'fit') { Sheet.close(); MapView.fit(); toast('지도를 일정 전체에 맞췄어요'); }
     else if (act === 'rename') {
@@ -5487,6 +5518,17 @@ $('#searchBtn').addEventListener('click', openPlaceSearch);
 $('#moreBtn').addEventListener('click', openMore);
 $('#mapAddBtn').addEventListener('click', openPlaceSearch);
 $('#fitBtn').addEventListener('click', function () { MapView.fit(); toast('지도를 일정 전체에 맞췄어요'); });
+$('#locBtn').addEventListener('click', function () {
+  /* 여행지에서 켜져 있으면: 첫 탭은 내 위치로 이동, 4초 안에 한 번 더 누르면 끄기 */
+  if (Locate.on && Locate.arrived() && MapView.mode === 'leaflet' && !(Locate.lastTap && Date.now() - Locate.lastTap < 4000)) {
+    Locate.lastTap = Date.now();
+    MapView.flyTo(Locate.pos.lat, Locate.pos.lng, 15);
+    toast('내 위치로 이동했어요 · 한 번 더 누르면 꺼져요');
+    return;
+  }
+  Locate.lastTap = 0;
+  Locate.toggle();
+});
 $('#sheetClose').addEventListener('click', function () { Sheet.close(); });
 $('#backdrop').addEventListener('click', function () { Sheet.close(); });
 document.addEventListener('keydown', function (e) {
@@ -5598,6 +5640,285 @@ window.addEventListener('resize', function () {
 });
 
 /* =====================================================================
+   7-1. 여행 하나만 친구에게 공유
+   링크 주소의 # 뒤에 고른 여행 하나만 압축해 담습니다.
+   # 뒤 내용은 서버로 전송되지 않고, 다른 여행은 링크에 들어가지 않아요.
+   ===================================================================== */
+const Share = {
+  b64url(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  },
+  unb64url(s) {
+    s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    const bin = atob(s);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  },
+  async pipe(bytes, stream) {
+    const res = new Response(new Blob([bytes]).stream().pipeThrough(stream));
+    return new Uint8Array(await res.arrayBuffer());
+  },
+  async encode(obj) {
+    const raw = new TextEncoder().encode(JSON.stringify(obj));
+    if (typeof CompressionStream === 'function') {
+      try { return 'z' + this.b64url(await this.pipe(raw, new CompressionStream('deflate-raw'))); } catch (e) { console.warn(e); }
+    }
+    return 'j' + this.b64url(raw);
+  },
+  async decode(s) {
+    const kind = s.charAt(0);
+    let bytes = this.unb64url(s.slice(1));
+    if (kind === 'z') bytes = await this.pipe(bytes, new DecompressionStream('deflate-raw'));
+    else if (kind !== 'j') throw new Error('알 수 없는 공유 형식');
+    return JSON.parse(new TextDecoder().decode(bytes));
+  },
+  /* 공유할 여행 하나만 골라 담습니다. 추천 명소 목록은 받는 쪽에서 다시 채우므로 빼서 링크를 짧게 만들어요. */
+  payload(t, opts) {
+    const o = serializeState().trips.find(function (x) { return x.id === t.id; }) || {};
+    const copy = JSON.parse(JSON.stringify(o));
+    copy.cities = (copy.cities || []).map(function (c) { const cc = Object.assign({}, c); cc.attractions = []; return cc; });
+    if (!opts.expenses) copy.expenses = [];
+    if (!opts.notes) (copy.itinerary || []).forEach(function (i) { i.note = ''; });
+    (copy.itinerary || []).forEach(function (i) {
+      Object.keys(i).forEach(function (k) { if (i[k] === '' || i[k] === 0 || (Array.isArray(i[k]) && !i[k].length)) { if (k !== 'day' && k !== 'lat' && k !== 'lng') delete i[k]; } });
+    });
+    copy.sharedFrom = t.sharedFrom || t.id;
+    return { app: 'triple-share', v: 1, trip: copy };
+  },
+  linkFor(code) {
+    return location.href.split('#')[0] + '#share=' + code;
+  }
+};
+
+function openShareTrip(tripId) {
+  const t = state.trips.find(function (x) { return x.id === tripId; }) || trip();
+  const opts = { expenses: false, notes: true };
+  let link = '';
+  const others = state.trips.filter(function (x) { return x.id !== t.id; });
+  const tripName = (t.flag ? t.flag + ' ' : '') + t.region;
+
+  function optRow(key, label, sub) {
+    return '<button class="share-opt' + (opts[key] ? ' on' : '') + '" data-act="opt" data-k="' + key + '">' +
+      '<span class="share-check">' + ICON.check + '</span>' +
+      '<span class="share-opt-t"><b>' + label + '</b><small>' + sub + '</small></span></button>';
+  }
+  function body() {
+    const n = t.itinerary.length;
+    return '<div class="share-card">' +
+        '<div class="share-flag">' + esc(t.flag || '🧳') + '</div>' +
+        '<div class="share-main"><b>' + esc(t.region) + '</b><small>' + esc(t.country) + ' · ' + dayCount(t) + '일 · 일정 ' + n + '개' +
+        (t.startDate ? ' · ' + esc(t.startDate.slice(5).replace('-', '/')) + (t.endDate && t.endDate !== t.startDate ? '–' + esc(t.endDate.slice(5).replace('-', '/')) : '') : '') + '</small></div>' +
+      '</div>' +
+      '<p class="hint" style="margin:10px 2px 4px">이 여행 하나만 링크에 담겨요.' +
+        (others.length ? ' 다른 여행(' + others.map(function (x) { return esc(x.region); }).slice(0, 3).join(', ') + (others.length > 3 ? ' 등' : '') + ')은 공유되지 않아요.' : '') + '</p>' +
+      '<label class="lbl">함께 보낼 내용</label>' +
+      optRow('notes', '일정 메모', '각 일정에 적은 메모') +
+      optRow('expenses', '경비 내역', '지출 금액과 내역 (' + t.expenses.length + '건)') +
+      '<div style="height:12px"></div>' +
+      (link
+        ? '<input class="field share-link" id="shLink" readonly value="' + esc(link) + '">' +
+          '<div class="btn-row" style="margin-top:8px"><button class="btn-ghost" data-act="copy">링크 복사</button>' +
+          (navigator.share ? '<button class="btn-primary" data-act="send">친구에게 보내기</button>' : '') + '</div>' +
+          '<p class="hint" style="margin-top:8px">링크를 받은 친구가 열면 이 일정을 미리 보고 자기 앱에 저장할 수 있어요. 공유한 뒤에 고친 내용은 링크를 다시 보내야 반영돼요.</p>'
+        : '<button class="btn-primary" data-act="make">공유 링크 만들기</button>');
+  }
+  function draw() { Sheet.open('여행 공유', body()); }
+  draw();
+
+  async function make() {
+    try {
+      link = Share.linkFor(await Share.encode(Share.payload(t, opts)));
+      draw();
+    } catch (e) {
+      console.warn(e);
+      toast('공유 링크를 만들지 못했어요');
+    }
+  }
+  async function copy() {
+    try { await navigator.clipboard.writeText(link); toast('링크를 복사했어요'); }
+    catch (e) { const f = $('#shLink'); if (f) { f.select(); try { document.execCommand('copy'); toast('링크를 복사했어요'); } catch (e2) { toast('링크를 길게 눌러 복사해 주세요'); } } }
+  }
+
+  sheetClickHandler = function (act, el) {
+    if (act === 'opt') { opts[el.dataset.k] = !opts[el.dataset.k]; link = ''; draw(); }
+    else if (act === 'make') { make(); }
+    else if (act === 'copy') { copy(); }
+    else if (act === 'send') {
+      navigator.share({ title: t.region + ' 여행 일정', text: tripName + ' 여행 일정을 공유해요', url: link })
+        .catch(function (e) { if (e && e.name !== 'AbortError') copy(); });
+    }
+  };
+}
+
+/* 공유 링크로 들어왔을 때: 미리 보고 내 여행에 저장 */
+async function handleShareLink() {
+  const m = /^#share=([A-Za-z0-9_-]+)$/.exec(location.hash || '');
+  if (!m) return;
+  try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
+  let shared;
+  try {
+    const data = await Share.decode(m[1]);
+    if (!data || data.app !== 'triple-share' || !data.trip) throw new Error('공유 데이터 없음');
+    shared = normalizeTrip(Object.assign({}, data.trip, { id: uid() }));
+    shared.sharedFrom = String(data.trip.sharedFrom || '').slice(0, 40);
+  } catch (e) {
+    console.warn(e);
+    toast('공유 링크를 읽지 못했어요. 링크가 잘렸는지 확인해 주세요');
+    return;
+  }
+  const same = (shared.sharedFrom && shared.sharedFrom !== SAMPLE_ID) ? state.trips.find(function (x) { return x.sharedFrom === shared.sharedFrom || x.id === shared.sharedFrom; }) : null;
+  const days = dayCount(shared);
+  let preview = '';
+  for (let d = 1; d <= Math.min(days, 6); d++) {
+    const names = shared.itinerary.filter(function (i) { return i.day === d; }).map(function (i) { return esc(i.name); });
+    preview += '<div class="share-day"><span class="dot" style="background:' + dayColor(d) + '"></span><b>Day ' + d + '</b>' +
+      '<span>' + (names.length ? names.slice(0, 4).join(' · ') + (names.length > 4 ? ' 외 ' + (names.length - 4) + '곳' : '') : '아직 일정 없음') + '</span></div>';
+  }
+  if (days > 6) preview += '<p class="hint">… Day ' + days + '까지 있어요</p>';
+  Sheet.open('공유받은 여행',
+    '<div class="share-card"><div class="share-flag">' + esc(shared.flag || '🧳') + '</div>' +
+      '<div class="share-main"><b>' + esc(shared.region) + '</b><small>' + esc(shared.country) + ' · ' + days + '일 · 일정 ' + shared.itinerary.length + '개' +
+      (shared.expenses.length ? ' · 경비 ' + shared.expenses.length + '건' : '') + '</small></div></div>' +
+    '<div class="share-days">' + preview + '</div>' +
+    (same && same.id !== shared.sharedFrom
+      ? '<p class="hint" style="margin:10px 2px 0">예전에 받은 같은 여행이 있어요. 새 내용으로 바꿀 수 있어요.</p>' : '') +
+    (same && same.id === shared.sharedFrom
+      ? '<p class="hint" style="margin:10px 2px 0">내가 공유한 여행이에요. 저장하면 복사본으로 따로 추가돼요.</p>' : '') +
+    '<div style="height:12px"></div>' +
+    (same && same.id !== shared.sharedFrom ? '<button class="btn-primary" data-act="replace">받은 여행 새 내용으로 바꾸기</button><div style="height:8px"></div>' : '') +
+    '<div class="btn-row"><button class="btn-ghost" data-act="cancel">닫기</button>' +
+    '<button class="' + (same && same.id !== shared.sharedFrom ? 'btn-ghost' : 'btn-primary') + '" data-act="keep">내 여행에 저장</button></div>');
+
+  sheetClickHandler = function (act) {
+    if (act === 'cancel') { Sheet.close(); return; }
+    if (act === 'replace' && same) {
+      shared.id = same.id;
+      state.trips[state.trips.indexOf(same)] = shared;
+    } else if (act === 'keep') {
+      state.trips.push(shared);
+    } else return;
+    Sheet.close();
+    switchTrip(shared.id);
+    toast(shared.region + ' 여행을 ' + (act === 'replace' ? '새 내용으로 바꿨어요' : '내 여행에 저장했어요'));
+  };
+}
+window.addEventListener('hashchange', function () { if (state) handleShareLink(); });
+
+/* =====================================================================
+   7-2. 지도 위 내 위치 (여행지에 도착하면 표시)
+   ===================================================================== */
+const LOC_KEY = 'triple_travel_loc_on';
+const ARRIVE_KM = 300;
+const Locate = {
+  on: false,
+  watchId: null,
+  pos: null,
+  layer: null,
+  told: '',
+  /* 지금 여행의 도시·일정 중 가장 가까운 곳까지 거리(m) */
+  nearest(p) {
+    const t = trip();
+    const pts = citiesOf(t).map(function (c) { return { lat: c.lat, lng: c.lng }; })
+      .concat(t.itinerary.filter(hasCoords).map(function (i) { return { lat: i.lat, lng: i.lng }; }))
+      .filter(function (q) { return q.lat || q.lng; });
+    let best = Infinity;
+    pts.forEach(function (q) { best = Math.min(best, haversine(p, q)); });
+    return best;
+  },
+  arrived() { return !!this.pos && this.nearest(this.pos) <= ARRIVE_KM * 1000; },
+  setBtn() {
+    const b = $('#locBtn');
+    if (!b) return;
+    b.classList.toggle('on', this.on);
+    b.classList.toggle('live', this.on && this.arrived());
+    b.setAttribute('aria-pressed', this.on ? 'true' : 'false');
+  },
+  start(userAsked) {
+    if (!('geolocation' in navigator)) { if (userAsked) toast('이 브라우저는 위치를 지원하지 않아요'); return; }
+    this.on = true;
+    this.told = '';
+    try { localStorage.setItem(LOC_KEY, '1'); } catch (e) {}
+    this.setBtn();
+    if (userAsked) toast('내 위치를 찾는 중…');
+    const self = this;
+    let first = true;
+    this.watchId = navigator.geolocation.watchPosition(function (p) {
+      self.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0 };
+      self.draw();
+      self.setBtn();
+      if (self.arrived()) {
+        if (first && userAsked) { MapView.flyTo(self.pos.lat, self.pos.lng, 15); toast('지금 ' + trip().region + '에 있어요 · 지도에 내 위치를 표시했어요'); }
+        self.told = 'in';
+      } else if (self.told !== 'out' && (userAsked || first)) {
+        if (userAsked) toast('아직 ' + trip().region + '에 도착하지 않았어요 (약 ' + Math.round(self.nearest(self.pos) / 1000).toLocaleString('ko-KR') + 'km). 도착하면 지도에 표시돼요');
+        self.told = 'out';
+      }
+      first = false;
+    }, function (err) {
+      self.stop(true);
+      if (userAsked || err.code === 1) {
+        toast(err.code === 1 ? '위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요' : '위치를 찾지 못했어요. 잠시 뒤 다시 시도해 주세요');
+      }
+    }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
+  },
+  stop(keepPref) {
+    if (this.watchId !== null) { try { navigator.geolocation.clearWatch(this.watchId); } catch (e) {} }
+    this.watchId = null;
+    this.on = false;
+    this.pos = null;
+    if (!keepPref) { try { localStorage.removeItem(LOC_KEY); } catch (e) {} }
+    this.draw();
+    this.setBtn();
+  },
+  toggle() {
+    if (this.on) { this.stop(); toast('내 위치 표시를 껐어요'); }
+    else this.start(true);
+  },
+  /* 지난번에 켜 두었고 권한도 이미 있으면 조용히 다시 켭니다 (권한 창을 먼저 띄우지 않아요) */
+  resume() {
+    let pref = null;
+    try { pref = localStorage.getItem(LOC_KEY); } catch (e) {}
+    if (pref !== '1' || !navigator.permissions || !navigator.permissions.query) { this.setBtn(); return; }
+    const self = this;
+    navigator.permissions.query({ name: 'geolocation' }).then(function (r) {
+      if (r.state === 'granted') self.start(false); else self.setBtn();
+    }).catch(function () { self.setBtn(); });
+  },
+  /* 여행지에 도착했을 때만 지도에 파란 점을 그립니다 */
+  draw() {
+    const show = this.on && this.arrived();
+    if (MapView.mode === 'leaflet' && MapView.map) {
+      if (!this.layer) this.layer = L.layerGroup().addTo(MapView.map);
+      this.layer.clearLayers();
+      if (show) {
+        const ll = [this.pos.lat, this.pos.lng];
+        if (this.pos.acc > 15) L.circle(ll, { radius: Math.min(this.pos.acc, 2000), color: '#1B7CFC', weight: 1, opacity: 0.35, fillColor: '#1B7CFC', fillOpacity: 0.10, interactive: false }).addTo(this.layer);
+        L.marker(ll, {
+          icon: L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [20, 20], iconAnchor: [10, 10] }),
+          zIndexOffset: 2000, keyboard: false, interactive: false
+        }).addTo(this.layer);
+      }
+    } else if (MapView.mode === 'fallback') {
+      const box = $('#fbPins');
+      const old = box && box.querySelector('.fb-me');
+      if (old) old.remove();
+      if (show && box && MapView.proj) {
+        const x = MapView.proj.x(this.pos.lng), y = MapView.proj.y(this.pos.lat);
+        const W = box.clientWidth || 390, H = box.clientHeight || 360;
+        if (x >= 0 && y >= 0 && x <= W && y <= H) {
+          box.insertAdjacentHTML('beforeend', '<div class="fb-me me-dot" style="left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px"></div>');
+        }
+      }
+    }
+    this.setBtn();
+  }
+};
+
+/* =====================================================================
    8. 시작
    ===================================================================== */
 function boot() {
@@ -5619,6 +5940,7 @@ function boot() {
   $('#moreBtn').innerHTML = ICON.more;
   $('#mapAddBtn').innerHTML = ICON.search;
   $('#fitBtn').innerHTML = ICON.fit;
+  $('#locBtn').innerHTML = ICON.locate;
   $('#sheetClose').innerHTML = ICON.close;
 
   render();
@@ -5627,6 +5949,8 @@ function boot() {
   MapView.fit();
   if (MapView.mode === 'leaflet') setTimeout(function () { if (MapView.map) MapView.map.invalidateSize(); }, 260);
   ensureRecommendations(trip());
+  Locate.resume();
+  handleShareLink();
 
   window.__triple = {
     get state() { return state; },
