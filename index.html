@@ -360,7 +360,7 @@
     background:#F4F6F8; color:#5A6572; font-size:10.5px; font-weight:650;
   }
   .coords{font-size:10.5px; color:#B0B8C1; font-variant-numeric:tabular-nums;}
-  .stop-acts{display:grid; grid-template-columns:26px 26px; gap:2px; flex:0 0 auto; align-self:center;
+  .stop-acts{display:grid; grid-template-columns:26px 26px 26px; gap:2px; flex:0 0 auto; align-self:center;
     background:#F7F8FA; border-radius:9px; padding:2px;}
   .mini{
     width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#A6AFB9;
@@ -494,11 +494,13 @@
   .exp-badge{
     width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:15px;flex:0 0 auto;
   }
-  .exp-main{flex:1; min-width:0;}
+  .exp-main{flex:1; min-width:0; text-align:left; display:block;}
   .exp-main b{display:block; font-size:13.5px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .exp-main small{font-size:11px; color:var(--t3); font-weight:600;}
   .exp-val{font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; flex:0 0 auto;}
-  .exp-del{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#C4CBD3; flex:0 0 auto;}
+  .exp-del{width:28px;height:30px;border-radius:8px;display:grid;place-items:center;color:#C4CBD3; flex:0 0 auto;}
+  .exp-del svg{width:17px;height:17px;}
+  .exp-del + .exp-del{margin-left:-8px;}
   .exp-del:active{background:#F6F7F9; color:#8B95A1;}
 
   /* ---------- buttons ---------- */
@@ -1869,6 +1871,7 @@ const ICON = {
   up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg>',
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10l6 6 6-6"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2M6.5 7l.8 12.2a1.5 1.5 0 0 0 1.5 1.3h6.4a1.5 1.5 0 0 0 1.5-1.3L17.5 7"/><path d="M10 11v6M14 11v6"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 8l2 2"/></svg>',
   cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>',
   arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>',
@@ -2553,6 +2556,7 @@ function itemActsHtml(it, idx, total) {
   return '<div class="stop-acts">' +
     '<button class="mini" data-act="up" data-id="' + it.id + '"' + (idx === 0 ? ' disabled' : '') + ' aria-label="위로">' + ICON.up + '</button>' +
     '<button class="mini" data-act="down" data-id="' + it.id + '"' + (idx === total - 1 ? ' disabled' : '') + ' aria-label="아래로">' + ICON.down + '</button>' +
+    '<button class="mini" data-act="edit" data-id="' + it.id + '" aria-label="수정">' + ICON.edit + '</button>' +
     '<button class="mini" data-act="day" data-id="' + it.id + '" aria-label="Day 변경">' + ICON.cal + '</button>' +
     '<button class="mini" data-act="del" data-id="' + it.id + '" aria-label="삭제">' + ICON.trash + '</button>' +
   '</div>';
@@ -2785,8 +2789,9 @@ function expenseHtml() {
     const c = EXP_CATS.find((x) => x.name === e.cat) || EXP_CATS[2];
     return '<div class="exp-item">' +
       '<div class="exp-badge" style="background:' + c.color + '1A">' + c.e + '</div>' +
-      '<div class="exp-main"><b>' + esc(e.title) + '</b><small>' + esc(e.cat) + ' · ' + esc(e.date) + '</small></div>' +
+      '<button class="exp-main" data-act="editExp" data-id="' + e.id + '" aria-label="' + esc(e.title) + ' 수정"><b>' + esc(e.title) + '</b><small>' + esc(e.cat) + ' · ' + esc(e.date) + '</small></button>' +
       '<div class="exp-val">' + won(e.amount) + '</div>' +
+      '<button class="exp-del" data-act="editExp" data-id="' + e.id + '" aria-label="지출 수정">' + ICON.edit + '</button>' +
       '<button class="exp-del" data-act="delExp" data-id="' + e.id + '" aria-label="지출 삭제">' + ICON.trash + '</button>' +
       '</div>';
   }).join('') : '<div class="empty" style="margin-top:4px"><b>아직 지출이 없어요</b><div class="tiny">항공권 · 숙소 · 여가로 나눠서 기록해 보세요.</div></div>';
@@ -3544,9 +3549,25 @@ function exactAirport(text) {
   return null;
 }
 
+/* 이미 담은 일정을 같은 시트로 다시 열어 고치기 */
+function openEditSchedule(id) {
+  const t = trip();
+  const it = t.itinerary.find(function (i) { return i.id === id; });
+  if (!it) return;
+  const seed = Object.assign({}, it, { editId: it.id });
+  if (it.type === 'flight' || it.type === 'transit') {
+    seed.startTime = it.startTime || it.time || '';
+  }
+  openAddSchedule(seed);
+}
+
 function openAddSchedule(seed) {
   seed = seed || {};
   const t = trip();
+  /* 수정 모드: 기존 일정의 id를 그대로 쓰고, 저장하면 그 자리를 바꿉니다 */
+  const editing = seed.editId ? t.itinerary.find(function (i) { return i.id === seed.editId; }) || null : null;
+  const sheetTitle = editing ? '일정 수정' : '일정 추가';
+  const saveLabel = editing ? '수정 저장' : '일정에 추가';
   const n = dayCount(t);
   const startCity = activeCity(t);
   let cityId = (seed.cityId && citiesOf(t).some((c) => c.id === seed.cityId)) ? seed.cityId : (startCity ? startCity.id : '');
@@ -3555,7 +3576,7 @@ function openAddSchedule(seed) {
   let cat = CATS[seed.cat] ? seed.cat : '관광';
   const hasSeedCoord = isFinite(seed.lat) && isFinite(seed.lng) && !(seed.lat === 0 && seed.lng === 0);
   let coords = hasSeedCoord ? { lat: Number(seed.lat), lng: Number(seed.lng) } : null;
-  let coordSource = hasSeedCoord ? 'seed' : '';
+  let coordSource = hasSeedCoord ? (editing ? 'pick' : 'seed') : '';
   let pickedName = seed.name || '';
   let searchResults = [];
   let reverseDone = false;
@@ -3586,6 +3607,25 @@ function openAddSchedule(seed) {
   let endOffset = 0;
   /* 시차 직접 보정값(분). null이면 자동 계산, 숫자면 사용자가 고른 값 */
   let tzAdjMin = null;
+  const hm = (m) => ({ h: m > 0 ? String(Math.floor(m / 60)) : '', m: m > 0 ? String(m % 60) : '' });
+  if (editing && (editing.type === 'flight' || editing.type === 'transit')) {
+    const l0 = Array.isArray(editing.layovers) && editing.layovers[0];
+    if (l0) {
+      const d1 = hm(Number(editing.seg1Min || l0.inMin) || 0);
+      const lw = hm(Number(l0.layoverMin || editing.layoverMin) || 0);
+      const d2 = hm(Number(editing.lastLegMin) || 0);
+      draft.durH = d1.h; draft.durM = d1.m;
+      draft.layH = lw.h; draft.layM = lw.m;
+      draft.dur2H = d2.h; draft.dur2M = d2.m;
+      draft.viaDep = String(l0.depTime || '');
+      draft.end1 = String(l0.arrTime || '');
+      draft.end2 = String(editing.endTime || '');
+      draft.flightNo2 = String(editing.flightNo2 || l0.flightNo2 || '');
+    }
+    /* 시간대를 몰라 직접 고른 시차였다면 그대로 되살립니다 */
+    const tzd = Number(editing.tzDiffMin) || 0;
+    if (tzd && !(editing.fromTz && editing.toTz) && tzd % 30 === 0) tzAdjMin = tzd;
+  }
 
   /* 출발·경유·도착 공항/역의 선택 결과 (좌표·주소) — 입력 글자를 고치면 지워집니다 */
   let fromPick = null, viaPick = null, toPick = null;
@@ -3597,6 +3637,24 @@ function openAddSchedule(seed) {
   const capOf = (which) => which === 'from' ? 'From' : (which === 'via' ? 'Via' : 'To');
   const textOf = (which) => which === 'from' ? draft.from : (which === 'via' ? viaText : draft.to);
   const setTextOf = (which, v) => { if (which === 'from') draft.from = v; else if (which === 'via') viaText = v; else draft.to = v; };
+  if (editing && (editing.type === 'flight' || editing.type === 'transit')) {
+    const savedPick = function (lat, lng, title, addr, code, text, tz) {
+      if (!isFinite(Number(lat)) || !isFinite(Number(lng)) || (!Number(lat) && !Number(lng))) return null;
+      return { lat: Number(lat), lng: Number(lng), title: String(title || text || ''), addr: String(addr || ''), code: String(code || ''),
+        inputText: String(text || title || ''), src: 'saved', tz: String(tz || (code && AIRPORT_TZ[code]) || ''), countryCode: '' };
+    };
+    fromPick = savedPick(editing.fromLat, editing.fromLng, editing.fromName, editing.fromAddr, editing.fromCode, editing.from, editing.fromTz);
+    toPick = savedPick(editing.toLat, editing.toLng, editing.toName, editing.toAddr, editing.toCode, editing.to, editing.toTz);
+    const l0 = Array.isArray(editing.layovers) && editing.layovers[0];
+    if (l0) {
+      const va = l0.code ? AIRPORTS.find(function (a) { return a.code === l0.code; }) : null;
+      viaPick = va ? airportPick(va) : savedPick(l0.lat, l0.lng, l0.name, l0.addr, l0.code, viaText || l0.name, l0.tz);
+      if (viaPick) {
+        if (!va) viaPick.countryCode = String(l0.countryCode || '');
+        viaText = viaPick.inputText;
+      }
+    }
+  }
   const epState = {
     from: { airports: [], osm: [], timer: null, osmBusy: false },
     via: { airports: [], osm: [], timer: null, osmBusy: false },
@@ -4047,7 +4105,7 @@ function openAddSchedule(seed) {
     }).join('') + '<button class="chip add" data-act="addCityHere">+ 새 도시</button>';
   }
   /* Day 1을 이틀로 묶었을 때: 3/4 일정인지 3/5 일정인지 */
-  let subDayPick = null;
+  let subDayPick = (editing && (Number(editing.subDay) === 0 || Number(editing.subDay) === 1)) ? Number(editing.subDay) : null;
   const subDayActive = () => !!(t.mergeDay1 && day === 1 && t.startDate);
   const effSubDay = () => (subDayPick === 0 || subDayPick === 1) ? subDayPick : (mode === 'place' ? 1 : 0);
   function subDayRowHtml() {
@@ -4099,7 +4157,7 @@ function openAddSchedule(seed) {
       '<input class="field" id="apNote" placeholder="예: 2번 출구, 예약 12:30" maxlength="60" autocomplete="off" value="' + esc(placeNote) + '">' +
       '<p class="hint" id="apHint">' + (coords ? '지도에서 찍은 위치로 추가해요.' : '추천 칩이나 검색 결과를 고르면 그 자리에 핀이 찍혀요.') + '</p>' +
       '<div style="height:10px"></div>' +
-      '<button class="btn-primary" data-act="save">일정에 추가</button>';
+      '<button class="btn-primary" data-act="save">' + saveLabel + '</button>';
   }
 
   function timesHtml() {
@@ -4204,7 +4262,7 @@ function openAddSchedule(seed) {
   }
 
   function saveBtnHtml() {
-    return '<div style="height:10px"></div><button class="btn-primary" data-act="save">일정에 추가</button>';
+    return '<div style="height:10px"></div><button class="btn-primary" data-act="save">' + saveLabel + '</button>';
   }
 
   function flightHtml() {
@@ -4393,7 +4451,7 @@ function openAddSchedule(seed) {
 
   function renderSheet() {
     const body = mode === 'place' ? placeHtml() : mode === 'flight' ? flightHtml() : transitHtml();
-    Sheet.open('일정 추가', headHtml() + body);
+    Sheet.open(sheetTitle, headHtml() + body);
     mount();
   }
 
@@ -4424,6 +4482,20 @@ function openAddSchedule(seed) {
     }
   }
 
+  /* 새 일정은 끼워 넣고, 수정이면 원래 일정을 바꿔 끼웁니다 */
+  function commitItem(item, byTime) {
+    if (editing) {
+      item.id = editing.id;
+      const at = t.itinerary.indexOf(editing);
+      const samePlace = at >= 0 && editing.day === item.day && editing.cityId === item.cityId &&
+        (editing.startTime || editing.time || '') === (item.startTime || item.time || '');
+      if (samePlace) { t.itinerary[at] = item; return; }
+      if (at >= 0) t.itinerary.splice(at, 1);
+    }
+    if (byTime) insertItineraryItem(t, item);
+    else t.itinerary.push(item);
+  }
+
   async function saveItem() {
     const nameInput = $('#apName');
     const name = nameInput.value.trim();
@@ -4451,7 +4523,7 @@ function openAddSchedule(seed) {
       subDay: subDayActive() ? effSubDay() : 0,
       time: /^\d{2}:\d{2}$/.test(timeVal) ? timeVal : '', note: noteVal
     };
-    t.itinerary.push(item);
+    commitItem(item, false);
     if (t.mergeDay1) sortDay1Items(t);
     t.days = Math.max(t.days, day);
     state.ui.day = day;
@@ -4463,7 +4535,7 @@ function openAddSchedule(seed) {
     render();
     if (MapView.mode === 'leaflet' && MapView.map) MapView.fitDay();
     setTimeout(function () { highlightItem(item.id, false); }, 180);
-    toast(name + ' · Day ' + day + (subDayActive() ? ' (' + subDayLabel(t, item.subDay) + ')' : '') + '에 담았어요' + (autoPlaced ? ' · 위치는 도시 근처' : ''));
+    toast(name + ' · Day ' + day + (subDayActive() ? ' (' + subDayLabel(t, item.subDay) + ')' : '') + (editing ? ' 일정을 수정했어요' : '에 담았어요') + (autoPlaced ? ' · 위치는 도시 근처' : ''));
   }
 
   function saveMove() {
@@ -4595,7 +4667,7 @@ function openAddSchedule(seed) {
       item.endTime = /^\d{2}:\d{2}$/.test(end) ? end : '';
       item.endOffset = offset;
     }
-    insertItineraryItem(t, item);
+    commitItem(item, true);
     t.days = Math.max(t.days, day);
     state.ui.day = day;
     state.ui.tab = 'itinerary';
@@ -4615,7 +4687,7 @@ function openAddSchedule(seed) {
     render();
     if (MapView.mode === 'leaflet' && MapView.map) MapView.fitDay();
     setTimeout(function () { highlightItem(item.id, false); }, 180);
-    toast(title + ' · Day ' + day + '에 담았어요' +
+    toast(title + ' · Day ' + day + (editing ? ' 일정을 수정했어요' : '에 담았어요') +
       (autoMerged ? ' · +1일 도착이라 Day 1을 ' + dayDateLabel(t, 1) + '로 묶었어요' : ''));
   }
 
@@ -5158,23 +5230,24 @@ function openDayPicker(itemId) {
 }
 
 /* ---------- 지출 ---------- */
-function openExpense() {
+function openExpense(editId) {
   const t = trip();
-  let cat = '여가';
+  const editing = editId ? t.expenses.find(function (e) { return e.id === editId; }) || null : null;
+  let cat = editing && EXP_CATS.some(function (c) { return c.name === editing.cat; }) ? editing.cat : '여가';
   const seg = EXP_CATS.map((c) => '<button class="seg-btn' + (c.name === cat ? ' on' : '') + '" data-act="cat" data-v="' + c.name + '">' + c.e + ' ' + c.name + '</button>').join('');
 
-  Sheet.open('지출 추가',
+  Sheet.open(editing ? '지출 수정' : '지출 추가',
     '<label class="lbl">카테고리</label>' +
     '<div class="seg" id="exCats">' + seg + '</div>' +
     '<label class="lbl">금액</label>' +
-    '<input class="field" id="exAmount" inputmode="numeric" placeholder="0" autocomplete="off" style="text-align:right; font-weight:800; font-size:20px">' +
+    '<input class="field" id="exAmount" inputmode="numeric" placeholder="0" autocomplete="off" style="text-align:right; font-weight:800; font-size:20px" value="' + (editing ? Number(editing.amount).toLocaleString('ko-KR') : '') + '">' +
     '<label class="lbl">내역</label>' +
-    '<input class="field" id="exTitle" placeholder="예: 김포–후쿠오카 왕복" maxlength="50" autocomplete="off">' +
+    '<input class="field" id="exTitle" placeholder="예: 김포–후쿠오카 왕복" maxlength="50" autocomplete="off" value="' + (editing ? esc(editing.title) : '') + '">' +
     '<label class="lbl">날짜</label>' +
-    '<input class="field" id="exDate" type="date" value="' + todayISO() + '">' +
+    '<input class="field" id="exDate" type="date" value="' + esc(editing && editing.date ? editing.date : todayISO()) + '">' +
     '<p class="hint" id="exHint">카테고리는 항공권 · 숙소 · 여가 세 가지예요.</p>' +
     '<div style="height:8px"></div>' +
-    '<button class="btn-primary" data-act="save">저장</button>');
+    '<button class="btn-primary" data-act="save">' + (editing ? '수정 저장' : '저장') + '</button>');
 
   const amountInput = $('#exAmount');
 
@@ -5189,9 +5262,13 @@ function openExpense() {
       const date = $('#exDate').value || todayISO();
       const hint = $('#exHint');
       if (!amount) { hint.className = 'hint err'; hint.textContent = '금액을 입력해 주세요.'; amountInput.focus(); return; }
-      t.expenses.push({ id: uid(), cat: cat, title: title || cat + ' 지출', amount: amount, date: date });
+      if (editing) {
+        Object.assign(editing, { cat: cat, title: title || cat + ' 지출', amount: amount, date: date });
+      } else {
+        t.expenses.push({ id: uid(), cat: cat, title: title || cat + ' 지출', amount: amount, date: date });
+      }
       save(); Sheet.close(); render();
-      toast(won(amount) + ' · ' + cat + ' 지출을 기록했어요');
+      toast(won(amount) + ' · ' + cat + (editing ? ' 지출을 수정했어요' : ' 지출을 기록했어요'));
     }
   };
 
@@ -5458,6 +5535,7 @@ $('#tabBody').addEventListener('click', function (e) {
   } else if (act === 'up') { moveItem(id, -1); }
   else if (act === 'down') { moveItem(id, 1); }
   else if (act === 'day') { openDayPicker(id); }
+  else if (act === 'edit') { openEditSchedule(id); }
   else if (act === 'del') { deleteItem(id); }
   else if (act === 'goRecommend') { state.ui.tab = 'recommend'; save(); renderTabs(); renderBody(); }
   else if (act === 'openAdd') { openAddSchedule(); }
@@ -5467,6 +5545,7 @@ $('#tabBody').addEventListener('click', function (e) {
   else if (act === 'addRec') { addRec(parseInt(el.dataset.i, 10)); }
   else if (act === 'addExp') { openExpense(); }
   else if (act === 'delExp') { deleteExpense(id); }
+  else if (act === 'editExp') { openExpense(id); }
 });
 
 /* 폴백 지도 클릭 */
