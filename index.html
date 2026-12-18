@@ -5312,6 +5312,7 @@ function openMore() {
   const t = trip();
   Sheet.open('더보기',
     '<button class="menu-row" data-act="share"><span class="mi">' + ICON.share + '</span>이 여행 친구에게 공유' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
+    '<button class="menu-row" data-act="move"><span class="mi">' + ICON.upload + '</span>다른 브라우저로 내 여행 옮기기' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
     '<div class="divider" style="margin:12px -16px"></div>' +
     '<button class="menu-row" data-act="export"><span class="mi">' + ICON.download + '</span>백업 내보내기 (JSON)' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
     '<button class="menu-row" data-act="import"><span class="mi">' + ICON.upload + '</span>백업 불러오기' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
@@ -5323,6 +5324,7 @@ function openMore() {
 
   sheetClickHandler = function (act) {
     if (act === 'share') { openShareTrip(t.id); }
+    else if (act === 'move') { openMoveTrips(); }
     else if (act === 'export') { exportJSON(); Sheet.close(); }
     else if (act === 'import') { $('#importFile').click(); }
     else if (act === 'fit') { Sheet.close(); MapView.fit(); toast('지도를 일정 전체에 맞췄어요'); }
@@ -5756,6 +5758,11 @@ function openShareTrip(tripId) {
 
 /* 공유 링크로 들어왔을 때: 미리 보고 내 여행에 저장 */
 async function handleShareLink() {
+  const mv = /^#move=([A-Za-z0-9_-]+)$/.exec(location.hash || '');
+  if (mv) {
+    try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
+    return handleMoveLink(mv[1]);
+  }
   const m = /^#share=([A-Za-z0-9_-]+)$/.exec(location.hash || '');
   if (!m) return;
   try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
@@ -5807,6 +5814,96 @@ async function handleShareLink() {
   };
 }
 window.addEventListener('hashchange', function () { if (state) handleShareLink(); });
+
+/* =====================================================================
+   7-3. 다른 브라우저·기기로 모든 여행 옮기기
+   저장 공간은 브라우저마다 따로라서, 링크 하나에 내 여행 전부를 담아 옮깁니다.
+   ===================================================================== */
+function movePayload() {
+  const trips = serializeState().trips.map(function (o) {
+    const copy = JSON.parse(JSON.stringify(o));
+    copy.cities = (copy.cities || []).map(function (c) { const cc = Object.assign({}, c); cc.attractions = []; return cc; });
+    return copy;
+  });
+  return { app: 'triple-move', v: 1, currentId: state.currentId, trips: trips };
+}
+
+function openMoveTrips() {
+  let link = '';
+  const n = state.trips.length;
+  function body() {
+    return '<p style="font-size:13.5px; color:#6B7684; line-height:1.55; margin:2px 2px 14px">' +
+        '일정은 브라우저마다 따로 저장돼요. 이 링크를 다른 브라우저(Safari, 피클 앱, 다른 휴대폰)에서 열면 ' +
+        '지금 여행 <b>' + n + '개</b>가 일정·경비까지 그대로 옮겨져요.</p>' +
+      '<div class="share-days">' + state.trips.map(function (t) {
+        return '<div class="share-day"><span>' + esc(t.flag || '🧳') + '</span><b>' + esc(t.region) + '</b><span>' + esc(t.country) + ' · 일정 ' + t.itinerary.length + '개</span></div>';
+      }).join('') + '</div>' +
+      '<div style="height:14px"></div>' +
+      (link
+        ? '<input class="field share-link" id="mvLink" readonly value="' + esc(link) + '">' +
+          '<div class="btn-row" style="margin-top:8px"><button class="btn-ghost" data-act="copy">링크 복사</button>' +
+          (navigator.share ? '<button class="btn-primary" data-act="send">보내기</button>' : '') + '</div>' +
+          '<p class="hint" style="margin-top:8px">경비까지 모두 담긴 링크라 나만 쓰세요. 친구에게는 「이 여행 친구에게 공유」를 써 주세요.</p>'
+        : '<button class="btn-primary" data-act="make">옮기기 링크 만들기</button>');
+  }
+  function draw() { Sheet.open('다른 브라우저로 옮기기', body()); }
+  draw();
+  async function copy() {
+    try { await navigator.clipboard.writeText(link); toast('링크를 복사했어요'); }
+    catch (e) { const f = $('#mvLink'); if (f) { f.select(); try { document.execCommand('copy'); toast('링크를 복사했어요'); } catch (e2) { toast('링크를 길게 눌러 복사해 주세요'); } } }
+  }
+  sheetClickHandler = async function (act) {
+    if (act === 'make') {
+      try { link = location.href.split('#')[0] + '#move=' + await Share.encode(movePayload()); draw(); }
+      catch (e) { console.warn(e); toast('링크를 만들지 못했어요'); }
+    } else if (act === 'copy') { copy(); }
+    else if (act === 'send') {
+      navigator.share({ title: '내 여행 옮기기', url: link }).catch(function (e) { if (e && e.name !== 'AbortError') copy(); });
+    }
+  };
+}
+
+/* 옮기기 링크로 들어왔을 때: 합치기(같은 여행은 새 내용으로) 또는 통째로 바꾸기 */
+async function handleMoveLink(code) {
+  let incoming, data;
+  try {
+    data = await Share.decode(code);
+    if (!data || data.app !== 'triple-move' || !Array.isArray(data.trips) || !data.trips.length) throw new Error('옮기기 데이터 없음');
+    incoming = data.trips.map(normalizeTrip);
+  } catch (e) {
+    console.warn(e);
+    toast('옮기기 링크를 읽지 못했어요. 링크가 잘렸는지 확인해 주세요');
+    return;
+  }
+  const mine = state.trips.filter(function (t) { return t.id !== SAMPLE_ID; });
+  const ids = new Set(incoming.map(function (t) { return t.id; }));
+  const overlap = mine.filter(function (t) { return ids.has(t.id); }).length;
+  Sheet.open('여행 가져오기',
+    '<p style="font-size:13.5px; color:#6B7684; line-height:1.55; margin:2px 2px 14px">다른 브라우저에서 보낸 여행 <b>' + incoming.length + '개</b>를 가져와요.</p>' +
+    '<div class="share-days">' + incoming.map(function (t) {
+      return '<div class="share-day"><span>' + esc(t.flag || '🧳') + '</span><b>' + esc(t.region) + '</b><span>' + esc(t.country) + ' · 일정 ' + t.itinerary.length + '개</span></div>';
+    }).join('') + '</div>' +
+    '<div style="height:14px"></div>' +
+    (mine.length
+      ? '<button class="btn-primary" data-act="merge">이 브라우저 여행과 합치기</button>' +
+        '<p class="hint" style="margin:6px 2px 10px">이 브라우저의 여행 ' + mine.length + '개는 그대로 두고' + (overlap ? ', 같은 여행 ' + overlap + '개는 새 내용으로 바꿔요.' : ' 함께 보여요.') + '</p>' +
+        '<div class="btn-row"><button class="btn-ghost" data-act="cancel">취소</button><button class="btn-ghost" data-act="replace">통째로 바꾸기</button></div>'
+      : '<div class="btn-row"><button class="btn-ghost" data-act="cancel">취소</button><button class="btn-primary" data-act="replace">가져오기</button></div>'));
+
+  sheetClickHandler = function (act) {
+    if (act === 'cancel') { Sheet.close(); return; }
+    if (act === 'replace') {
+      state.trips = incoming;
+    } else if (act === 'merge') {
+      const kept = state.trips.filter(function (t) { return t.id !== SAMPLE_ID && !ids.has(t.id); });
+      state.trips = kept.concat(incoming);
+    } else return;
+    Sheet.close();
+    const cur = incoming.some(function (t) { return t.id === data.currentId; }) ? data.currentId : incoming[0].id;
+    switchTrip(cur);
+    toast('여행 ' + incoming.length + '개를 가져왔어요');
+  };
+}
 
 /* =====================================================================
    7-2. 지도 위 내 위치 (여행지에 도착하면 표시)
@@ -5923,6 +6020,7 @@ const Locate = {
    ===================================================================== */
 function boot() {
   state = load();
+  const firstRun = !state;
   if (!state) {
     const st0 = sampleTrip();
     state = { version: 1, trips: [st0], currentId: SAMPLE_ID, ui: defaultUi(st0) };
@@ -5950,6 +6048,15 @@ function boot() {
   if (MapView.mode === 'leaflet') setTimeout(function () { if (MapView.map) MapView.map.invalidateSize(); }, 260);
   ensureRecommendations(trip());
   Locate.resume();
+  if (firstRun && !/^#(share|move)=/.test(location.hash || '')) {
+    setTimeout(function () {
+      toast('다른 브라우저에서 쓰던 일정이 있나요?', '가져오는 법', function () {
+        openConfirm('다른 브라우저의 일정 가져오기',
+          '일정은 브라우저마다 따로 저장돼요. 일정을 넣었던 브라우저에서 더보기 → 「다른 브라우저로 내 여행 옮기기」로 링크를 만들고, 그 링크를 여기서 열면 그대로 옮겨져요.',
+          '알겠어요', null, false);
+      });
+    }, 900);
+  }
   handleShareLink();
 
   window.__triple = {
