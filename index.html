@@ -185,7 +185,9 @@
   }
   .fab:active{background:#F2F4F6;}
   .share-card{display:flex; align-items:center; gap:12px; padding:12px 14px; background:#F7F8FA; border-radius:14px;}
-  .share-flag{font-size:28px; line-height:1;}
+  .share-flag{font-size:28px; line-height:1; background:#fff;}
+  .flag-mini svg{width:18px;height:13.5px;border-radius:2px;display:block;box-shadow:0 0 0 .5px rgba(0,0,0,.1);}
+  .flag-mini .flag-emoji{font-size:15px;}
   .share-main{min-width:0;}
   .share-main b{display:block; font-size:16px; font-weight:750;}
   .share-main small{font-size:12px; color:var(--t2);}
@@ -197,7 +199,7 @@
   .share-opt-t small{font-size:11.5px; color:var(--t3);}
   .share-link{font-size:12.5px; color:var(--t2);}
   .share-days{margin-top:12px; display:flex; flex-direction:column; gap:8px;}
-  .share-day{display:flex; align-items:baseline; gap:8px; font-size:13px;}
+  .share-day{display:flex; align-items:center; gap:8px; font-size:13px;}
   .share-day .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto; transform:translateY(-1px);}
   .share-day b{flex:0 0 auto; font-weight:700;}
   .share-day span:last-child{color:var(--t2); min-width:0;}
@@ -698,7 +700,7 @@
 <div class="app" id="app">
   <header class="hdr" id="hdr">
     <button class="trip-btn" id="tripBtn" aria-label="여행 선택">
-      <span class="flag-box" id="tripFlag">🇯🇵</span>
+      <span class="flag-box" id="tripFlag"></span>
       <span class="trip-txt">
         <b id="tripName">후쿠오카</b>
         <small id="tripSub">일본 · 2일 일정</small>
@@ -1981,10 +1983,11 @@ function flagSvg(value) {
   const code = isoCode(value) || '';
   /* 이모지 국기가 가장 정확합니다. iPhone·macOS·Android 모두 공식 국기로 그려 주고,
      약식 SVG는 이모지가 없는 환경에서만 씁니다. */
-  const em = emojiFlag(code);
-  if (em) return '<span class="flag-emoji" aria-hidden="true">' + em + '</span>';
+  /* 직접 그린 국기를 먼저 씁니다. 일부 기기·앱은 국기 이모지를 「JP」 같은 글자로 보여 주기 때문이에요. */
   const body = code && FLAGS[code];
   if (body) return '<svg viewBox="0 0 40 30" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + body + '</svg>';
+  const em = emojiFlag(code);
+  if (em) return '<span class="flag-emoji" aria-hidden="true">' + em + '</span>';
   return '<svg viewBox="0 0 40 30" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="40" height="30" fill="#EDF1F6"/><circle cx="20" cy="15" r="8" fill="none" stroke="#B0BAC6" stroke-width="1.6"/><path d="M12 15h16M20 7c3.4 4 3.4 12 0 16M20 7c-3.4 4-3.4 12 0 16" fill="none" stroke="#B0BAC6" stroke-width="1.6"/></svg>';
 }
 
@@ -5782,7 +5785,7 @@ function openShareTrip(tripId) {
   function body() {
     const n = t.itinerary.length;
     return '<div class="share-card">' +
-        '<div class="share-flag">' + esc(t.flag || '🧳') + '</div>' +
+        '<div class="share-flag flag-box">' + flagSvg(t.code || t.country) + '</div>' +
         '<div class="share-main"><b>' + esc(t.region) + '</b><small>' + esc(t.country) + ' · ' + dayCount(t) + '일 · 일정 ' + n + '개' +
         (t.startDate ? ' · ' + esc(t.startDate.slice(5).replace('-', '/')) + (t.endDate && t.endDate !== t.startDate ? '–' + esc(t.endDate.slice(5).replace('-', '/')) : '') : '') + '</small></div>' +
       '</div>' +
@@ -5858,7 +5861,7 @@ async function handleShareLink() {
   }
   if (days > 6) preview += '<p class="hint">… Day ' + days + '까지 있어요</p>';
   Sheet.open('공유받은 여행',
-    '<div class="share-card"><div class="share-flag">' + esc(shared.flag || '🧳') + '</div>' +
+    '<div class="share-card"><div class="share-flag flag-box">' + flagSvg(shared.code || shared.country) + '</div>' +
       '<div class="share-main"><b>' + esc(shared.region) + '</b><small>' + esc(shared.country) + ' · ' + days + '일 · 일정 ' + shared.itinerary.length + '개' +
       (shared.expenses.length ? ' · 경비 ' + shared.expenses.length + '건' : '') + '</small></div></div>' +
     '<div class="share-days">' + preview + '</div>' +
@@ -5907,7 +5910,7 @@ function openMoveTrips() {
         '일정은 브라우저마다 따로 저장돼요. 이 링크를 다른 브라우저(Safari, 피클 앱, 다른 휴대폰)에서 열면 ' +
         '지금 여행 <b>' + n + '개</b>가 일정·경비까지 그대로 옮겨져요.</p>' +
       '<div class="share-days">' + state.trips.map(function (t) {
-        return '<div class="share-day"><span>' + esc(t.flag || '🧳') + '</span><b>' + esc(t.region) + '</b><span>' + esc(t.country) + ' · 일정 ' + t.itinerary.length + '개</span></div>';
+        return '<div class="share-day"><span class="flag-mini">' + flagSvg(t.code || t.country) + '</span><b>' + esc(t.region) + '</b><span>' + esc(t.country) + ' · 일정 ' + t.itinerary.length + '개</span></div>';
       }).join('') + '</div>' +
       '<div style="height:14px"></div>' +
       (link
@@ -5952,7 +5955,7 @@ async function handleMoveLink(code) {
   Sheet.open('여행 가져오기',
     '<p style="font-size:13.5px; color:#6B7684; line-height:1.55; margin:2px 2px 14px">다른 브라우저에서 보낸 여행 <b>' + incoming.length + '개</b>를 가져와요.</p>' +
     '<div class="share-days">' + incoming.map(function (t) {
-      return '<div class="share-day"><span>' + esc(t.flag || '🧳') + '</span><b>' + esc(t.region) + '</b><span>' + esc(t.country) + ' · 일정 ' + t.itinerary.length + '개</span></div>';
+      return '<div class="share-day"><span class="flag-mini">' + flagSvg(t.code || t.country) + '</span><b>' + esc(t.region) + '</b><span>' + esc(t.country) + ' · 일정 ' + t.itinerary.length + '개</span></div>';
     }).join('') + '</div>' +
     '<div style="height:14px"></div>' +
     (mine.length
