@@ -5764,7 +5764,7 @@ $('#tabBody').addEventListener('click', function (e) {
     if (mv && mv.dataset.item) {
       const id0 = mv.dataset.item;
       if (openMoves.has(id0)) openMoves.delete(id0);
-      else { openMoves.add(id0); focusMoveCard(id0); }
+      else openMoves.add(id0);
       renderBody();
     }
     return;
