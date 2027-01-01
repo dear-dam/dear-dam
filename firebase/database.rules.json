@@ -1,0 +1,39 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "sync": {
+      "$id": {
+        ".read": "$id.length === 43",
+        "t": {
+          "$k": {
+            ".write": "$id.length === 43 && $k.length === 43 && newData.exists() && newData.child('r').val() === (data.exists() ? data.child('r').val() : 0) + 1",
+            ".validate": "newData.hasChildren(['r', 'c'])",
+            "r": { ".validate": "newData.isNumber()" },
+            "c": { ".validate": "newData.isString() && newData.val().length < 1000000" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    },
+    "own": {
+      "$w": {
+        ".write": "$w.length === 43 && newData.exists()",
+        ".validate": "newData.hasChildren(['n'])",
+        "n": { ".validate": "newData.isString() && newData.val().length < 50" },
+        "$other": { ".validate": false }
+      }
+    },
+    "shares": {
+      "$v": {
+        ".write": "$v.length === 43 && newData.child('w').isString() && newData.child('w').val().length === 43 && (!data.exists() || (newData.child('w').val() === data.child('w').val() && newData.parent().parent().child('own').child(data.child('w').val()).child('n').val() !== root.child('own').child(data.child('w').val()).child('n').val()))",
+        "w": { ".validate": "newData.isString()" },
+        "d": {
+          ".read": "$v.length === 43",
+          ".validate": "newData.isString() && newData.val().length < 1000000"
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

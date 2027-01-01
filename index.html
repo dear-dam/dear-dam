@@ -717,6 +717,31 @@
   .safe-note{display:flex; gap:7px; align-items:flex-start; font-size:11px; color:#98A2AE; line-height:1.5; padding:11px 9px; background:#F7F8FA; border-radius:10px; margin-top:12px;}
   .safe-note svg{width:13px;height:13px; flex:0 0 auto; margin-top:1px;}
 
+  .menu-on{margin-left:auto; font-size:12px; color:var(--blue); font-weight:700;}
+  .menu-on + .arrow{margin-left:0;}
+  .code-card{background:#F7F8FA; border-radius:14px; padding:14px; margin-bottom:12px; text-align:center;}
+  .code-card small{display:block; font-size:12px; color:var(--t2);}
+  .code-card input{width:100%; border:0; background:none; text-align:center; font:700 clamp(15px,4.6vw,20px)/1.6 ui-monospace,Menlo,Consolas,monospace; color:inherit; padding:0;}
+  .code-card span{display:block; font-size:12px; color:var(--t2);}
+  .code-card span.bad{color:#E5484D;}
+  .sheet-body.working{opacity:.55; pointer-events:none;}
+
+  /* 친구가 보는 화면 */
+  .view-bar{display:none;}
+  .viewing .view-bar{display:flex; align-items:center; gap:10px; padding:9px 16px; background:#EEF5FF; flex:0 0 auto;}
+  .view-bar span{flex:1; min-width:0;}
+  .view-bar b{display:block; font-size:13px;}
+  .view-bar small{display:block; font-size:11.5px; color:var(--t2);}
+  .view-bar button{flex:0 0 auto; font-size:12.5px; font-weight:700; color:#fff; background:var(--blue); border-radius:9px; padding:8px 11px;}
+  .viewing .stop-acts, .viewing .add-schedule, .viewing .chip.add, .viewing .merge-banner, .viewing .hdr-actions, .viewing #mapAddBtn,
+  .viewing #tabs [data-tab="recommend"], .viewing.no-exp #tabs, .viewing .exp-del, .viewing .rate-row em, .viewing .empty .tiny,
+  .viewing #tabBody p.hint, .viewing [data-act="openAdd"], .viewing [data-act="goRecommend"], .viewing [data-act="addExp"], .viewing [data-act="openAddCity"]{display:none !important;}
+  #viewMsg{position:fixed; inset:0; z-index:300; background:#fff; display:grid; place-items:center; padding:24px; text-align:center;}
+  #viewMsg > div{max-width:320px; width:100%;}
+  #viewMsg b{font-size:18px;}
+  #viewMsg p{font-size:14px; line-height:1.55; color:var(--t2); margin:8px 0 20px;}
+  #viewMsg button{margin-top:8px;}
+
   /* toast */
   .toast{
     position:fixed; left:50%; bottom:calc(24px + var(--safe-b)); transform:translate(-50%, 14px);
@@ -751,6 +776,7 @@
       <button class="icon-btn" id="moreBtn" aria-label="더보기"></button>
     </div>
   </header>
+  <div class="view-bar"><span><b>친구가 공유한 일정</b><small>보기 전용 · 항상 최신 내용이 보여요</small></span><button id="viewSave">내 여행에 저장</button></div>
 
   <div class="city-bar" id="cityBar" hidden></div>
 
@@ -1780,12 +1806,19 @@ function defaultUi(t) {
    2. 상태 · 저장
    ===================================================================== */
 const STORE_KEY = 'triple_travel_app_v1';
+/* 온라인 저장소 주소. 비어 있으면 기기 연동과 친구용 최신 링크 메뉴가 나오지 않습니다.
+   이 주소는 비밀이 아닙니다. 접근은 firebase/database.rules.json 규칙과 암호화로 막습니다. */
+const DB_URL = '';
 let state = null;
+/* 친구용 보기 링크(#view=)로 열었으면 { s: 비밀값, data: 받은 여행 } */
+let viewing = null;
 let sheetClickHandler = null;
 
+/* 링크나 백업으로 받은 id는 화면 코드에 그대로 들어가므로 글자·숫자만 남깁니다. */
+function cleanId(v) { return String(v || '').replace(/[^\w-]/g, '').slice(0, 60) || uid(); }
 function normAttr(a) {
   return {
-    id: a.id || uid(), name: String(a.name || '이름 없는 장소'),
+    id: cleanId(a.id), name: String(a.name || '이름 없는 장소'),
     cat: CATS[a.cat] ? a.cat : '기타',
     lat: Number(a.lat) || 0, lng: Number(a.lng) || 0,
     desc: a.desc ? String(a.desc).slice(0, 120) : '',
@@ -1907,7 +1940,7 @@ function normalizeTrip(t) {
   const rawCities = Array.isArray(t.cities) ? t.cities : [];
   const cities = rawCities.filter((c) => c && (c.name || c.lat)).map(function (c) {
     return {
-      id: String(c.id || uid()),
+      id: cleanId(c.id),
       name: String(c.name || t.region || '도시').slice(0, 30),
       lat: Number(c.lat) || 0,
       lng: Number(c.lng) || 0,
@@ -1917,7 +1950,7 @@ function normalizeTrip(t) {
   });
   if (!cities.length) {
     cities.push({
-      id: 'c_' + String(t.id || uid()) + '_1',
+      id: 'c_' + cleanId(t.id) + '_1',
       name: String(t.region || country).slice(0, 30),
       lat: Number(t.lat) || 0, lng: Number(t.lng) || 0, zoom: Number(t.zoom) || 12,
       attractions: Array.isArray(t.attractions) ? t.attractions.map(normAttr) : []
@@ -1929,7 +1962,7 @@ function normalizeTrip(t) {
   if (cities.length > 1) region = country;
   if (!region) region = cities[0].name;
   const out = {
-    id: t.id || uid(),
+    id: cleanId(t.id),
     country: country,
     region: region,
     code: code,
@@ -1949,8 +1982,8 @@ function normalizeTrip(t) {
       const mv = (i.type === 'flight' || i.type === 'transit') ? i.type : 'place';
       const st = /^\d{2}:\d{2}$/.test(i.startTime || '') ? String(i.startTime).slice(0, 5) : '';
       return {
-        id: i.id || uid(), type: mv,
-        cityId: cityIds.has(String(i.cityId || '')) ? String(i.cityId) : firstCityId,
+        id: cleanId(i.id), type: mv,
+        cityId: cityIds.has(cleanId(i.cityId)) ? cleanId(i.cityId) : firstCityId,
         name: String(i.name || (mv === 'flight' ? '항공편' : mv === 'transit' ? '대중교통' : '이름 없는 장소')),
         cat: CATS[i.cat] ? i.cat : (mv === 'place' ? '기타' : '교통'),
         lat: mv === 'place' ? (Number(i.lat) || 0) : 0,
@@ -1992,7 +2025,7 @@ function normalizeTrip(t) {
     }) : [],
     expenses: Array.isArray(t.expenses) ? t.expenses.map((e) => {
       const x = {
-        id: e.id || uid(),
+        id: cleanId(e.id),
         cat: EXP_CATS.some((c) => c.name === e.cat) ? e.cat : '여가',
         title: String(e.title || '지출'),
         /* amount는 늘 원화. 현지 통화로 적은 지출만 cur·local·rate가 더 붙습니다. */
@@ -2087,8 +2120,14 @@ function serializeState() {
   };
 }
 function save() {
+  if (viewing) return;
+  saveLocal();
+  Cloud.touch();
+}
+function saveLocal() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(serializeState())); }
   catch (e) { console.warn('저장 실패', e); }
+  Cloud.store();
 }
 
 const trip = () => state.trips.find((t) => t.id === state.currentId) || state.trips[0];
@@ -2795,7 +2834,11 @@ function renderBody() {
   const body = $('#tabBody');
   if (state.ui.tab === 'itinerary') body.innerHTML = itineraryHtml();
   else if (state.ui.tab === 'recommend') body.innerHTML = recommendHtml();
-  else { body.innerHTML = expenseHtml(); refreshTabRate(trip()); }
+  else { body.innerHTML = expenseHtml(); if (!viewing) refreshTabRate(trip()); }
+  if (viewing) $$('[data-memo]', body).forEach(function (ta) {
+    ta.readOnly = true; ta.placeholder = '';
+    if (!ta.value) { ta.previousElementSibling.hidden = true; ta.hidden = true; }
+  });
 }
 
 /* ---------- 일정 ---------- */
@@ -3284,6 +3327,7 @@ const Sheet = {
     $('#sheetWrap').setAttribute('aria-hidden', 'true');
     document.body.classList.remove('sheet-open');
     sheetClickHandler = null;
+    Cloud.touch();
   }
 };
 
@@ -3328,7 +3372,7 @@ function openTrips() {
   }).join('');
 
   Sheet.open('내 여행', rows + '<div style="height:12px"></div><button class="btn-primary" data-act="newTrip">' + ICON.plus + ' 새 여행 추가</button>' +
-    '<div class="safe-note">' + ICON.info + '<span>여행·일정·경비는 이 기기의 브라우저 저장소(localStorage)에 자동 저장돼요. 기기를 바꿀 땐 더보기에서 JSON으로 백업하세요.</span></div>');
+    '<div class="safe-note">' + ICON.info + '<span>' + (Cloud.code ? '여행·일정·경비가 연동한 기기에 자동으로 맞춰져요. 여기서 지우면 다른 기기에서도 지워져요.' : Cloud.on() ? '여행·일정·경비는 이 브라우저에 자동 저장돼요. 다른 기기에서도 보려면 더보기에서 「내 기기 연동」을 켜 주세요.' : '여행·일정·경비는 이 기기의 브라우저 저장소(localStorage)에 자동 저장돼요. 기기를 바꿀 땐 더보기에서 JSON으로 백업하세요.') + '</span></div>');
 
   sheetClickHandler = function (act, el) {
     if (act === 'switch') {
@@ -3338,7 +3382,7 @@ function openTrips() {
       const id = el.dataset.id;
       const t = state.trips.find((x) => x.id === id);
       if (!t) return;
-      openConfirm('여행을 삭제할까요?', esc(t.region) + ' 여행의 일정과 경비 기록이 함께 사라져요.', '삭제', function () {
+      openConfirm('여행을 삭제할까요?', esc(t.region) + ' 여행의 일정과 경비 기록이 함께 사라져요.' + (Cloud.code ? ' 연동한 다른 기기에서도 지워져요.' : ''), '삭제', function () {
         state.trips = state.trips.filter((x) => x.id !== id);
         if (!state.trips.length) state.trips = [sampleTrip()];
         if (!state.trips.some((x) => x.id === state.currentId)) state.currentId = state.trips[0].id;
@@ -4013,6 +4057,7 @@ function openEditSchedule(id) {
 }
 
 function openAddSchedule(seed) {
+  if (viewing) return;
   seed = seed || {};
   const t = trip();
   /* 수정 모드: 기존 일정의 id를 그대로 쓰고, 저장하면 그 자리를 바꿉니다 */
@@ -5858,7 +5903,9 @@ function openMore() {
   const t = trip();
   Sheet.open('더보기',
     '<button class="menu-row" data-act="share"><span class="mi">' + ICON.share + '</span>이 여행 친구에게 공유' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
-    '<button class="menu-row" data-act="move"><span class="mi">' + ICON.upload + '</span>다른 브라우저로 내 여행 옮기기' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
+    (Cloud.on()
+      ? '<button class="menu-row" data-act="sync"><span class="mi">' + ICON.refresh + '</span>내 기기 연동' + (Cloud.code ? '<span class="menu-on">켜짐</span>' : '') + '<span class="arrow">' + ICON.arrow + '</span></button>'
+      : '<button class="menu-row" data-act="move"><span class="mi">' + ICON.upload + '</span>다른 브라우저로 내 여행 옮기기' + '<span class="arrow">' + ICON.arrow + '</span></button>') +
     '<div class="divider" style="margin:12px -16px"></div>' +
     '<button class="menu-row" data-act="export"><span class="mi">' + ICON.download + '</span>백업 내보내기 (JSON)' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
     '<button class="menu-row" data-act="import"><span class="mi">' + ICON.upload + '</span>백업 불러오기' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
@@ -5866,16 +5913,17 @@ function openMore() {
     '<button class="menu-row" data-act="fit"><span class="mi">' + ICON.fit + '</span>지도 한눈에 맞추기' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
     '<button class="menu-row danger" data-act="rename"><span class="mi">' + ICON.pin + '</span>이 여행 삭제' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
     '<button class="menu-row danger" data-act="reset"><span class="mi">' + ICON.refresh + '</span>샘플 여행으로 초기화' + '<span class="arrow">' + ICON.arrow + '</span></button>' +
-    '<div class="safe-note">' + ICON.info + '<span>모든 데이터는 이 브라우저에만 저장돼요. 서버로 보내지 않습니다. 현재 여행: ' + esc(t.country) + ' · ' + esc(t.region) + ' · 일정 ' + t.itinerary.length + '곳 · 지출 ' + t.expenses.length + '건</span></div>');
+    '<div class="safe-note">' + ICON.info + '<span>' + (Cloud.code ? '여행은 이 브라우저와 온라인 저장소에 암호화해서 저장돼요.' : Cloud.on() ? '여행은 이 브라우저에 저장돼요. 기기 연동이나 친구 공유를 켜면 그 내용만 암호화해서 온라인에 올려요.' : '모든 데이터는 이 브라우저에만 저장돼요. 서버로 보내지 않습니다.') + ' 현재 여행: ' + esc(t.country) + ' · ' + esc(t.region) + ' · 일정 ' + t.itinerary.length + '곳 · 지출 ' + t.expenses.length + '건</span></div>');
 
   sheetClickHandler = function (act) {
-    if (act === 'share') { openShareTrip(t.id); }
+    if (act === 'share') { if (Cloud.on()) openLiveShare(t.id); else openShareTrip(t.id); }
+    else if (act === 'sync') { openSync(); }
     else if (act === 'move') { openMoveTrips(); }
     else if (act === 'export') { exportJSON(); Sheet.close(); }
     else if (act === 'import') { $('#importFile').click(); }
     else if (act === 'fit') { Sheet.close(); MapView.fit(); toast('지도를 일정 전체에 맞췄어요'); }
     else if (act === 'rename') {
-      openConfirm('이 여행을 삭제할까요?', esc(t.region) + '의 일정과 경비가 함께 사라져요.', '삭제', function () {
+      openConfirm('이 여행을 삭제할까요?', esc(t.region) + '의 일정과 경비가 함께 사라져요.' + (Cloud.code ? ' 연동한 다른 기기에서도 지워져요.' : ''), '삭제', function () {
         state.trips = state.trips.filter((x) => x.id !== t.id);
         if (!state.trips.length) state.trips = [sampleTrip()];
         if (!state.trips.some((x) => x.id === state.currentId)) state.currentId = state.trips[0].id;
@@ -5883,7 +5931,7 @@ function openMore() {
         toast('여행을 삭제했어요');
       });
     } else if (act === 'reset') {
-      openConfirm('샘플 여행으로 초기화할까요?', '지금 저장된 모든 여행·일정·경비가 사라지고 후쿠오카 샘플로 돌아가요.', '초기화', function () {
+      openConfirm('샘플 여행으로 초기화할까요?', '지금 저장된 모든 여행·일정·경비가 사라지고 후쿠오카 샘플로 돌아가요.' + (Cloud.code ? ' 연동한 다른 기기에서도 사라져요.' : ''), '초기화', function () {
         const st0 = sampleTrip();
         state = { version: 1, trips: [st0], currentId: SAMPLE_ID, ui: defaultUi(st0) };
         save(); render(); MapView.fit();
@@ -5938,7 +5986,7 @@ function importJSONFile(file) {
       const trips = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.trips) ? parsed.trips : (parsed.state && Array.isArray(parsed.state.trips) ? parsed.state.trips : null));
       if (!trips || !trips.length) throw new Error('trips 없음');
       const norm = trips.map(normalizeTrip);
-      openConfirm('백업을 불러올까요?', '지금 저장된 ' + state.trips.length + '개 여행이 백업의 ' + norm.length + '개 여행으로 바뀌어요.', '불러오기', function () {
+      openConfirm('백업을 불러올까요?', '지금 저장된 ' + state.trips.length + '개 여행이 백업의 ' + norm.length + '개 여행으로 바뀌어요.' + (Cloud.code ? ' 연동한 다른 기기도 함께 바뀌어요.' : ''), '불러오기', function () {
         state.trips = norm;
         state.currentId = norm.some((t) => t.id === parsed.currentId) ? parsed.currentId : norm[0].id;
         state.ui = { tab: 'itinerary', day: 1, recDay: 1 };
@@ -6054,13 +6102,13 @@ function deleteExpense(id) {
 }
 
 /* 이벤트 배선 */
-$('#tripBtn').addEventListener('click', openTrips);
-$('#tripDates').addEventListener('click', openTripDates);
+$('#tripBtn').addEventListener('click', function () { if (!viewing) openTrips(); });
+$('#tripDates').addEventListener('click', function () { if (!viewing) openTripDates(); });
 $('#cityBar').addEventListener('click', function (e) {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   if (b.dataset.act === 'pickCityTab') switchCity(b.dataset.id);
-  else if (b.dataset.act === 'openAddCity') openAddCity();
+  else if (b.dataset.act === 'openAddCity' && !viewing) openAddCity();
 });
 $('#searchBtn').addEventListener('click', openPlaceSearch);
 $('#moreBtn').addEventListener('click', openMore);
@@ -6086,8 +6134,11 @@ $('#tabs').addEventListener('click', function (e) {
   if (state.ui.tab === 'recommend') ensureRecommendations(trip());
 });
 
+/* 친구가 보는 화면에서 누를 수 있는 것 */
+const VIEW_ACTS = ['pickDay', 'focusMove', 'foldMove', 'expView', 'toggleExpDay', 'fitMap'];
 let memoTimer = null;
 $('#tabBody').addEventListener('input', function (e) {
+  if (viewing) return;
   const ta = e.target.closest('[data-memo]');
   if (!ta) return;
   const it = trip().itinerary.find(function (i) { return i.id === ta.dataset.memo; });
@@ -6111,6 +6162,7 @@ $('#tabBody').addEventListener('click', function (e) {
     return;
   }
   const act = el.dataset.act;
+  if (viewing && !VIEW_ACTS.includes(act)) return;
   const id = el.dataset.id;
   const t = trip();
 
@@ -6328,6 +6380,11 @@ async function handleShareLink() {
     try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
     return handleMoveLink(mv[1]);
   }
+  const cd = /^#code=([A-Za-z0-9-]+)$/.exec(location.hash || '');
+  if (cd) {
+    try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
+    return openJoin(cd[1]);
+  }
   const m = /^#share=([A-Za-z0-9_-]+)$/.exec(location.hash || '');
   if (!m) return;
   try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
@@ -6378,7 +6435,11 @@ async function handleShareLink() {
     toast(shared.region + ' 여행을 ' + (act === 'replace' ? '새 내용으로 바꿨어요' : '내 여행에 저장했어요'));
   };
 }
-window.addEventListener('hashchange', function () { if (state) handleShareLink(); });
+const VIEW_RE = /^#view=([A-Za-z0-9_-]{22,})$/;
+window.addEventListener('hashchange', function () {
+  if (viewing || VIEW_RE.test(location.hash || '')) location.reload();
+  else if (state) handleShareLink();
+});
 
 /* =====================================================================
    7-3. 다른 브라우저·기기로 모든 여행 옮기기
@@ -6471,18 +6532,665 @@ async function handleMoveLink(code) {
 }
 
 /* =====================================================================
+   7-4. 온라인 저장소 (Firebase Realtime Database)
+   - 내 코드 하나로 여러 브라우저의 여행을 자동으로 맞추고,
+     친구에게는 여행 하나만 보이는 보기 전용 링크를 만듭니다.
+   - 내용은 모두 이 브라우저에서 암호화해 올립니다. 저장소에는 코드나 링크의
+     비밀값이 올라가지 않아서, 저장소만 봐서는 일정을 읽을 수 없습니다.
+   - 누가 읽고 쓸 수 있는지는 firebase/database.rules.json 규칙이 정합니다.
+   ===================================================================== */
+const CLOUD_KEY = 'triple_travel_cloud_v1';
+const SHARES_ID = '__shares';
+const CODE_ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const CODE_LEN = 20;
+const baseUrl = () => location.href.split('#')[0];
+
+function stable(v) {
+  if (Array.isArray(v)) return '[' + v.map(function (x) { return stable(x === undefined ? null : x); }).join(',') + ']';
+  if (v && typeof v === 'object') {
+    return '{' + Object.keys(v).filter(function (k) { return v[k] !== undefined; }).sort()
+      .map(function (k) { return JSON.stringify(k) + ':' + stable(v[k]); }).join(',') + '}';
+  }
+  return JSON.stringify(v === undefined ? null : v);
+}
+const same = (a, b) => stable(a) === stable(b);
+
+/* ---------- 암호화 ---------- */
+const Box = {
+  random(n) { return Share.b64url(crypto.getRandomValues(new Uint8Array(n))); },
+  async hash(secret, label) {
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('triple|' + label + '|' + secret)));
+  },
+  async name(secret, label) { return Share.b64url(await this.hash(secret, label)); },
+  async key(secret) {
+    return crypto.subtle.importKey('raw', await this.hash(secret, 'key'), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  },
+  /* tag: 어느 칸에 넣은 내용인지 함께 묶어, 다른 칸의 내용과 바뀌면 풀리지 않게 합니다. */
+  async seal(key, obj, tag) {
+    let raw = new TextEncoder().encode(JSON.stringify(obj)), zip = 0;
+    if (typeof CompressionStream === 'function') {
+      try { raw = await Share.pipe(raw, new CompressionStream('deflate-raw')); zip = 1; } catch (e) { console.warn(e); }
+    }
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const enc = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: new TextEncoder().encode(tag + zip) }, key, raw));
+    const out = new Uint8Array(13 + enc.length);
+    out[0] = zip; out.set(iv, 1); out.set(enc, 13);
+    return Share.b64url(out);
+  },
+  async open(key, text, tag) {
+    const all = Share.unb64url(text), zip = all[0];
+    let raw = new Uint8Array(await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: all.slice(1, 13), additionalData: new TextEncoder().encode(tag + zip) }, key, all.slice(13)));
+    if (zip) raw = await Share.pipe(raw, new DecompressionStream('deflate-raw'));
+    return JSON.parse(new TextDecoder().decode(raw));
+  }
+};
+
+/* ---------- 저장소 통신 ---------- */
+const Db = {
+  url(path) {
+    const u = new URL(DB_URL);
+    u.pathname = '/' + path + '.json';
+    return u.toString();
+  },
+  async call(path, method, body) {
+    const ctl = new AbortController();
+    const timer = setTimeout(function () { ctl.abort(); }, 15000);
+    try {
+      const res = await fetch(this.url(path), {
+        method: method || 'GET', cache: 'no-store', signal: ctl.signal,
+        body: body === undefined ? undefined : JSON.stringify(body)
+      });
+      if (!res.ok) { const e = new Error('저장소 응답 ' + res.status); e.denied = res.status === 401 || res.status === 403; throw e; }
+      return await res.json();
+    } finally { clearTimeout(timer); }
+  },
+  /* 바뀌면 알려 주는 연결. 끊기거나 막히면 30초마다 직접 확인합니다. */
+  watch(path, onChange) {
+    const url = this.url(path);
+    let es = null;
+    function close() { if (es) es.close(); es = null; }
+    function open() {
+      if (document.hidden || typeof EventSource !== 'function' || (es && es.readyState !== 2)) return;
+      es = new EventSource(url);
+      es.addEventListener('put', onChange);
+      es.addEventListener('patch', onChange);
+      es.addEventListener('cancel', close);
+    }
+    function onVis() { if (document.hidden) close(); else { open(); onChange(); } }
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('online', onVis);
+    const timer = setInterval(function () {
+      if (document.hidden || (es && es.readyState === 1)) return;
+      open(); onChange();
+    }, 30000);
+    open();
+    return function stop() {
+      close(); clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('online', onVis);
+    };
+  }
+};
+
+/* ---------- 합치기 ----------
+   base는 마지막으로 맞춘 내용입니다. 양쪽에서 따로 고쳤어도 일정·지출 하나하나를 비교해 합칩니다.
+   같은 항목을 양쪽에서 고쳤으면 이 기기의 내용을, 처음 연결할 때는 저장소의 내용을 씁니다. */
+function pick3(b, l, r, hasBase) {
+  if (l === undefined && !hasBase) return r;
+  return hasBase && !same(l, b) ? l : r;
+}
+function mergeList(b, l, r, hasBase) {
+  const byId = function (list) { const m = new Map(); (list || []).forEach(function (x) { m.set(x.id, x); }); return m; };
+  const B = byId(b), L = byId(l), R = byId(r);
+  const keep = new Map();
+  new Set([...L.keys(), ...R.keys()]).forEach(function (id) {
+    const x = L.get(id), y = R.get(id), o = B.get(id);
+    if (x && y) {
+      const m = Object.assign({}, pick3(o, x, y, !!o));
+      if ('note' in m) m.note = pick3(o && o.note, x.note, y.note, !!o);
+      keep.set(id, m);
+    } else if (x) { if (!o || !same(x, o)) keep.set(id, x); }
+    else if (!o || !same(y, o)) keep.set(id, y);
+  });
+  const ids = function (list, m) { return (list || []).map(function (x) { return x.id; }).filter(function (id) { return m.has(id); }); };
+  const moved = hasBase && !same(ids(b, L), ids(l, B));
+  const first = moved ? l : r, second = moved ? r : l;
+  const order = (first || []).map(function (x) { return x.id; });
+  (second || []).forEach(function (x, i) {
+    if (order.includes(x.id)) return;
+    order.splice(i ? order.indexOf(second[i - 1].id) + 1 : 0, 0, x.id);
+  });
+  return order.filter(function (id) { return keep.has(id); }).map(function (id) { return keep.get(id); });
+}
+const DATE_KEYS = ['startDate', 'endDate', 'days', 'mergeDay1'];
+function mergeTrip(b, l, r) {
+  const has = !!b;
+  b = b || {};
+  const out = {};
+  const mineDates = has && DATE_KEYS.some(function (k) { return !same(l[k], b[k]); });
+  new Set(Object.keys(l).concat(Object.keys(r))).forEach(function (k) {
+    if (k === 'itinerary' || k === 'expenses' || k === 'cities') out[k] = mergeList(b[k], l[k], r[k], has);
+    else if (k === 'rates') {
+      const br = b.rates || {}, lr = l.rates || {}, rr = r.rates || {};
+      out.rates = {};
+      new Set(Object.keys(lr).concat(Object.keys(rr))).forEach(function (c) {
+        const v = pick3(br[c], lr[c], rr[c], has);
+        if (v) out.rates[c] = v;
+      });
+    } else if (DATE_KEYS.includes(k)) out[k] = mineDates ? l[k] : r[k];
+    else out[k] = pick3(b[k], l[k], r[k], has);
+  });
+  return out;
+}
+
+/* 저장소에 올릴 여행: 기기마다 다시 채우는 추천 명소와 지금 보는 도시의 위치는 뺍니다. */
+function cloudTrip(t) {
+  const o = JSON.parse(JSON.stringify(t));
+  delete o.attractions; delete o.lat; delete o.lng; delete o.zoom;
+  (o.cities || []).forEach(function (c) { c.attractions = []; });
+  return o;
+}
+function pristineSample(t) {
+  if (t.id !== SAMPLE_ID) return false;
+  const a = cloudTrip(t), b = cloudTrip(sampleTrip());
+  a.rates = b.rates = {};
+  return same(a, b);
+}
+/* 열려 있는 화면이 같은 객체를 보고 있으므로, 새로 만들지 않고 안의 내용만 바꿉니다. */
+function refill(target, src) {
+  Object.keys(target).forEach(function (k) { if (!(k in src)) delete target[k]; });
+  return Object.assign(target, src);
+}
+function applyTrip(t, next) {
+  const n = normalizeTrip(next);
+  n.cities.forEach(function (c) {
+    const old = t && citiesOf(t).find(function (x) { return x.id === c.id; });
+    if (old && !c.attractions.length) c.attractions = old.attractions;
+  });
+  if (t) {
+    ['itinerary', 'expenses'].forEach(function (k) {
+      const old = new Map(t[k].map(function (x) { return [x.id, x]; }));
+      n[k] = n[k].map(function (x) { return old.has(x.id) ? refill(old.get(x.id), x) : x; });
+    });
+    refill(t, n);
+  } else { t = n; state.trips.push(t); }
+  applyCity(t, state.currentId === t.id ? state.ui.cityId : '');
+  return t;
+}
+
+/* ---------- 내 코드로 기기 연동 ---------- */
+const Cloud = {
+  code: '',
+  base: {},     /* 칸 이름 → { r: 번호, id: 여행 id, j: 마지막으로 맞춘 내용(지웠으면 null) } */
+  shares: {},   /* 친구용 링크 목록 */
+  pub: {},      /* 친구용 링크에 마지막으로 올린 내용 */
+  status: '', lastAt: 0,
+  gen: 0, running: false, again: false, timer: null, stop: null, ids: null, pubChain: Promise.resolve(),
+
+  on() { return !!DB_URL && !!(window.crypto && crypto.subtle); },
+  load() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(CLOUD_KEY) || 'null'); } catch (e) { console.warn(e); }
+    const obj = function (x) { return x && typeof x === 'object' ? x : {}; };
+    d = obj(d);
+    this.code = cleanCode(d.code); this.base = obj(d.base); this.shares = obj(d.shares); this.pub = obj(d.pub);
+  },
+  store() {
+    if (!this.code && !Object.keys(this.shares).length && !localStorage.getItem(CLOUD_KEY)) return;
+    try { localStorage.setItem(CLOUD_KEY, JSON.stringify({ code: this.code, base: this.base, shares: this.shares, pub: this.pub })); }
+    catch (e) { console.warn('연동 정보 저장 실패', e); }
+  },
+  start() {
+    if (this.stop) { this.stop(); this.stop = null; }
+    this.ids = null;
+    if (!this.on()) return;
+    const self = this;
+    if (this.code) {
+      const gen = this.gen;
+      this.secrets().then(function (x) { if (gen === self.gen && !self.stop) self.stop = Db.watch('sync/' + x.id, function () { self.touch(250); }); });
+    }
+    this.touch(0);
+  },
+  async secrets() {
+    if (!this.ids) {
+      const code = this.code;
+      const ids = { id: await Box.name(code, 'sync'), key: await Box.key(code), slots: {} };
+      if (code !== this.code) throw new Error('코드가 바뀜');
+      this.ids = ids;
+    }
+    return this.ids;
+  },
+  async slot(x, tripId) {
+    if (!x.slots[tripId]) x.slots[tripId] = await Box.name(this.code, 'slot|' + tripId);
+    return x.slots[tripId];
+  },
+  connect(code) { this.gen++; this.code = code; this.base = {}; saveLocal(); this.start(); },
+  disconnect() { this.gen++; this.code = ''; this.base = {}; this.status = ''; saveLocal(); this.start(); },
+
+  touch(ms) {
+    if (!this.on() || viewing || (!this.code && !Object.keys(this.shares).length)) return;
+    clearTimeout(this.timer);
+    const self = this;
+    this.timer = setTimeout(function () { self.run(); }, ms === undefined ? 800 : ms);
+  },
+  async run() {
+    if (this.running) { this.again = true; return; }
+    this.running = true;
+    const gen = this.gen;
+    let wait = 0;
+    try {
+      let res = 'done';
+      if (this.code) {
+        for (let i = 0; i < 6; i++) { res = await this.round(gen); if (res !== 'retry') break; }
+        if (res === 'retry') throw new Error('저장소에 쓰지 못함');
+      }
+      if (res === 'done') await this.publishAll(gen);
+      if (gen === this.gen && res === 'done') { this.status = 'ok'; this.lastAt = Date.now(); }
+    } catch (e) {
+      if (gen === this.gen) { console.warn('연동 실패', e); this.status = 'error'; wait = 20000; }
+    }
+    this.running = false;
+    drawSyncStatus();
+    if (this.again) { this.again = false; this.touch(200); }
+    else if (wait && !document.hidden) this.touch(wait);
+  },
+  /* 입력 중인 내용이 사라지지 않게, 시트가 열려 있거나 메모를 쓰는 동안에는 받은 내용을 나중에 반영합니다. */
+  busy() {
+    const a = document.activeElement;
+    return $('#sheetWrap').classList.contains('open') || !!(a && a.dataset && a.dataset.memo);
+  },
+  async round(gen) {
+    const self = this;
+    const check = function () { if (gen !== self.gen) throw new Error('연동이 바뀜'); };
+    const x = await this.secrets();
+    const remote = ((await Db.call('sync/' + x.id)) || {}).t || {};
+    const incoming = [];
+    for (const k of Object.keys(remote)) {
+      if (this.base[k] && this.base[k].r === remote[k].r) continue;
+      incoming.push({ k: k, r: remote[k].r, o: await Box.open(x.key, remote[k].c, k) });
+    }
+    check();
+    if (incoming.length) {
+      if (this.busy()) return 'wait';
+      this.receive(incoming);
+    }
+    /* 보낼 것 모으기 */
+    const out = state.trips.map(function (t) { return { id: t.id, j: stable(cloudTrip(t)), skip: pristineSample(t) }; });
+    const have = new Set(out.map(function (o) { return o.id; }));
+    Object.keys(this.base).forEach(function (k) {
+      const b = self.base[k];
+      if (b.id !== SHARES_ID && b.j !== null && !have.has(b.id)) out.push({ id: b.id, j: null });
+    });
+    if (Object.keys(this.shares).length) out.push({ id: SHARES_ID, j: stable(this.shares) });
+    for (const o of out) {
+      const k = await this.slot(x, o.id);
+      const b = this.base[k];
+      if (b ? b.j === o.j : o.skip) continue;
+      const body = o.j === null ? { id: o.id, del: true } : o.id === SHARES_ID ? { id: o.id, shares: JSON.parse(o.j) } : { id: o.id, trip: JSON.parse(o.j) };
+      const c = await Box.seal(x.key, body, k);
+      check();
+      const r = (b ? b.r : 0) + 1;
+      try { await Db.call('sync/' + x.id + '/t/' + k, 'PUT', { r: r, c: c }); }
+      catch (e) { if (e.denied) return 'retry'; throw e; }
+      check();
+      this.base[k] = { r: r, id: o.id, j: o.j };
+      this.store();
+    }
+    return 'done';
+  },
+  receive(list) {
+    const self = this;
+    const before = stable(state.trips.map(cloudTrip));
+    const curId = state.currentId;
+    list.forEach(function (m) {
+      const old = self.base[m.k];
+      const oldObj = old && old.j ? JSON.parse(old.j) : null;
+      if (m.o.id === SHARES_ID) {
+        const merged = {}, b = oldObj || {}, r = m.o.shares || {};
+        new Set(Object.keys(self.shares).concat(Object.keys(r))).forEach(function (s) {
+          const v = pick3(b[s], self.shares[s], r[s], !!b[s]) || r[s];
+          /* 한쪽에서 끊은 링크는 다시 살아나지 않습니다. */
+          if (v) merged[s] = Object.assign({}, v, { off: !!((self.shares[s] && self.shares[s].off) || (r[s] && r[s].off)) });
+        });
+        self.shares = merged;
+        self.base[m.k] = { r: m.r, id: m.o.id, j: stable(r) };
+        return;
+      }
+      const t = state.trips.find(function (z) { return z.id === m.o.id; });
+      if (m.o.del) {
+        /* 다른 기기에서 지운 여행: 여기서 따로 고친 게 없을 때만 지웁니다. */
+        if (t && old && stable(cloudTrip(t)) === old.j) state.trips.splice(state.trips.indexOf(t), 1);
+        self.base[m.k] = { r: m.r, id: m.o.id, j: null };
+        return;
+      }
+      const theirs = cloudTrip(normalizeTrip(Object.assign({}, m.o.trip, { id: m.o.id })));
+      const fresh = !t || (!old && pristineSample(t));
+      applyTrip(t, fresh ? theirs : mergeTrip(oldObj, cloudTrip(t), theirs));
+      self.base[m.k] = { r: m.r, id: m.o.id, j: stable(theirs) };
+    });
+    /* 처음 쓰는 기기에 있던 손대지 않은 샘플은 내 여행을 받으면 치웁니다. */
+    if (state.trips.some(function (t) { return t.id !== SAMPLE_ID; })) {
+      const known = Object.keys(this.base).some(function (k) { return self.base[k].id === SAMPLE_ID && self.base[k].j !== null; });
+      if (!known) state.trips = state.trips.filter(function (t) { return !pristineSample(t); });
+    }
+    if (!state.trips.length) state.trips = [sampleTrip()];
+    if (!state.trips.some(function (t) { return t.id === state.currentId; })) state.currentId = state.trips[0].id;
+    saveLocal();
+    if (stable(state.trips.map(cloudTrip)) === before && curId === state.currentId) return;
+    render();
+    if (curId !== state.currentId) { state.ui.day = 1; render(); MapView.fit(); }
+    ensureRecommendations(trip());
+  },
+
+  /* ---------- 친구용 링크 ---------- */
+  shareOf(tripId) {
+    const self = this;
+    const k = Object.keys(this.shares).find(function (s) { return self.shares[s].trip === tripId && !self.shares[s].off; });
+    return k ? this.shares[k] : null;
+  },
+  publish(s) {
+    const self = this;
+    const job = this.pubChain.then(function () { return self.publishNow(s); });
+    this.pubChain = job.catch(function () {});
+    return job;
+  },
+  async publishNow(s) {
+    const sh = this.shares[s];
+    if (!sh) return;
+    const t = state.trips.find(function (x) { return x.id === sh.trip; });
+    const off = sh.off || !t;
+    let body = null, mark = 'off';
+    if (!off) {
+      const p = Share.payload(t, { expenses: sh.expenses, notes: sh.notes });
+      p.trip = cloudTrip(p.trip);
+      p.app = 'triple-view'; p.expenses = !!sh.expenses;
+      body = p; mark = Share.b64url(await Box.hash(stable(p), 'mark'));
+    }
+    if (this.pub[s] === mark) return;
+    const v = await Box.name(s, 'view');
+    const node = { w: sh.w };
+    if (body) node.d = await Box.seal(await Box.key(s), body, v);
+    const patch = {};
+    patch['own/' + sh.w + '/n'] = Box.random(12);
+    patch['shares/' + v] = node;
+    await Db.call('', 'PATCH', patch);
+    this.pub[s] = mark;
+    this.store();
+  },
+  async publishAll(gen) {
+    for (const s of Object.keys(this.shares)) {
+      const sh = this.shares[s];
+      if (!sh.off && !state.trips.some(function (x) { return x.id === sh.trip; })) { sh.off = true; this.again = !!this.code; }
+      await this.publish(s);
+      if (gen !== this.gen) return;
+    }
+  },
+  async createShare(tripId, opts) {
+    const s = Box.random(24);
+    this.shares[s] = { s: s, w: Box.random(32), trip: tripId, expenses: !!opts.expenses, notes: !!opts.notes, off: false };
+    try { await this.publish(s); } catch (e) { delete this.shares[s]; throw e; }
+    this.store(); this.touch();
+    return this.shares[s];
+  },
+  /* 경비를 빼거나 링크를 끊는 일은 저장소에 반영된 것을 확인한 뒤에만 바뀐 것으로 보여 줍니다. */
+  async changeShare(s, next) {
+    const old = Object.assign({}, this.shares[s]);
+    Object.assign(this.shares[s], next);
+    try { await this.publish(s); } catch (e) { if (this.shares[s]) Object.assign(this.shares[s], old); throw e; }
+    this.store(); this.touch();
+  }
+};
+
+function cleanCode(v) {
+  const s = String(v || '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
+  return s.length === CODE_LEN && Array.from(s).every(function (c) { return CODE_ABC.includes(c); }) ? s : '';
+}
+const showCode = (c) => c.replace(/(.{4})(?=.)/g, '$1-');
+function newCode() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(CODE_LEN)), function (b) { return CODE_ABC[b & 31]; }).join('');
+}
+async function copyText(text, msg, fieldSel) {
+  try { await navigator.clipboard.writeText(text); toast(msg); return; } catch (e) {}
+  const f = $(fieldSel);
+  let ok = false;
+  if (f && f.select) { f.select(); try { ok = document.execCommand('copy'); } catch (e) {} }
+  toast(ok ? msg : '길게 눌러 복사해 주세요');
+}
+function sendLink(title, text, url, fallback) {
+  navigator.share({ title: title, text: text, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') fallback(); });
+}
+
+function syncStatusText() {
+  if (Cloud.status === 'error') return navigator.onLine === false ? '인터넷에 연결되면 자동으로 맞출게요' : '지금은 저장소에 연결하지 못했어요. 잠시 뒤 다시 해볼게요';
+  if (Cloud.status === 'ok') return '연동됨 · ' + new Date(Cloud.lastAt).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) + '에 맞췄어요';
+  return '맞추는 중이에요';
+}
+function drawSyncStatus() {
+  const el = $('#syncStatus');
+  if (el) { el.textContent = syncStatusText(); el.classList.toggle('bad', Cloud.status === 'error'); }
+}
+const SHEET_P = '<p style="font-size:13.5px; color:#6B7684; line-height:1.55; margin:2px 2px 14px">';
+
+function openSync() {
+  if (Cloud.code) {
+    const link = baseUrl() + '#code=' + Cloud.code;
+    Sheet.open('내 기기 연동',
+      '<div class="code-card"><small>내 코드</small><input id="myCode" readonly aria-label="내 코드" value="' + showCode(Cloud.code) + '"><span id="syncStatus"></span></div>' +
+      '<div class="btn-row"><button class="btn-ghost" data-act="copyCode">코드 복사</button>' +
+      '<button class="btn-primary" data-act="sendLink">링크 보내기</button></div>' +
+      '<p class="hint" style="margin:12px 2px 0">다른 휴대폰이나 컴퓨터에서 링크를 열거나 코드를 한 번 입력하면, 그다음부터 어느 쪽에서 고쳐도 똑같이 보여요.</p>' +
+      '<div class="safe-note">' + ICON.info + '<span>이 코드를 아는 사람은 내 모든 여행과 경비를 보고 고칠 수 있어요. 친구에게는 보내지 마세요. 연동한 기기를 모두 잃으면 코드가 있어야 일정을 되찾을 수 있으니 메모장에 적어 두세요.</span></div>' +
+      '<button class="menu-row danger" data-act="off" style="margin-top:8px"><span class="mi">' + ICON.close + '</span>이 기기 연동 끊기</button>');
+    drawSyncStatus();
+    sheetClickHandler = function (act) {
+      if (act === 'copyCode') copyText(showCode(Cloud.code), '코드를 복사했어요', '#myCode');
+      else if (act === 'sendLink') {
+        const copy = function () { copyText(link, '링크를 복사했어요. 내 다른 기기에서 열어 주세요', '#none'); };
+        if (navigator.share) sendLink('내 여행 연동', '내 다른 기기에서만 여세요', link, copy); else copy();
+      } else if (act === 'off') {
+        openConfirm('이 기기의 연동을 끊을까요?', '여행은 이 기기에 그대로 남지만, 앞으로 고친 내용은 다른 기기와 맞춰지지 않아요. 다시 연동하려면 코드가 필요해요.<br><br>내 코드 <b>' + showCode(Cloud.code) + '</b>', '연동 끊기', function () {
+          Cloud.disconnect(); toast('연동을 끊었어요');
+        });
+      }
+    };
+    return;
+  }
+  Sheet.open('내 기기 연동',
+    SHEET_P + '휴대폰과 컴퓨터에서 같은 일정을 봐요. 가입이나 로그인은 필요 없고, 기기마다 코드를 한 번만 입력하면 돼요.</p>' +
+    '<label class="lbl">처음 연동한다면</label>' +
+    '<button class="btn-primary" data-act="make">내 코드 만들기</button>' +
+    '<p class="hint" style="margin:6px 2px 18px">일정을 적어 둔 기기에서 만들어 주세요.</p>' +
+    '<label class="lbl" for="joinCode">다른 기기에서 코드를 만들었다면</label>' +
+    '<input class="field" id="joinCode" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
+    '<p class="hint" id="joinHint" style="margin:6px 2px 8px"></p>' +
+    '<button class="btn-ghost" data-act="join">이 코드로 연동하기</button>');
+  sheetClickHandler = function (act) {
+    if (act === 'make') { Cloud.connect(newCode()); openSync(); }
+    else if (act === 'join') {
+      const code = cleanCode($('#joinCode').value.replace(/^.*#code=/, ''));
+      if (!code) { const h = $('#joinHint'); h.className = 'hint err'; h.textContent = '코드는 글자와 숫자 ' + CODE_LEN + '자리예요. 다시 확인해 주세요.'; return; }
+      openJoin(code);
+    }
+  };
+}
+
+/* 코드나 코드 링크로 들어왔을 때: 무엇이 들어 있는지 보여 주고 확인을 받은 뒤 연동합니다. */
+async function openJoin(raw) {
+  const code = cleanCode(raw);
+  if (!Cloud.on() || !code) { toast('연동 링크를 읽지 못했어요. 링크가 잘렸는지 확인해 주세요'); return; }
+  if (code === Cloud.code) { toast('이미 이 코드로 연동된 기기예요'); openSync(); return; }
+  Sheet.open('내 기기 연동', SHEET_P + '코드를 확인하고 있어요…</p>');
+  const mark = $('#sheetBody').firstChild;
+  const names = [];
+  let found = false, failed = false;
+  try {
+    const key = await Box.key(code);
+    const t = ((await Db.call('sync/' + await Box.name(code, 'sync'))) || {}).t || {};
+    for (const k of Object.keys(t)) {
+      const o = await Box.open(key, t[k].c, k);
+      found = true;
+      if (o.trip) names.push(normalizeTrip(o.trip));
+    }
+  } catch (e) { console.warn(e); failed = true; }
+  if (!mark.isConnected || !$('#sheetWrap').classList.contains('open')) return;
+  if (failed || !found) {
+    Sheet.open('내 기기 연동', SHEET_P + (failed ? '지금은 저장소에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.'
+      : '이 코드로 저장된 여행이 없어요. 코드를 만든 기기에서 더보기 → 「내 기기 연동」을 열고 글자를 다시 확인해 주세요.') + '</p>' +
+      '<div class="btn-row"><button class="btn-ghost" data-act="cancel">닫기</button><button class="btn-primary" data-act="again">' + (failed ? '다시 하기' : '코드 다시 입력') + '</button></div>');
+    sheetClickHandler = function (act) { if (act === 'again') { if (failed) openJoin(code); else openSync(); } else Sheet.close(); };
+    return;
+  }
+  const mine = state.trips.filter(function (t) { return !pristineSample(t); });
+  Sheet.open('내 기기 연동',
+    SHEET_P + '이 코드에 여행 <b>' + names.length + '개</b>가 저장돼 있어요.</p>' +
+    '<div class="share-days">' + names.map(function (t) {
+      return '<div class="share-day"><span class="flag-mini">' + flagSvg(t.code || t.country) + '</span><b>' + esc(t.region) + '</b><span>' + esc(t.country) + ' · 일정 ' + t.itinerary.length + '개</span></div>';
+    }).join('') + '</div><div style="height:14px"></div>' +
+    (Cloud.code ? '<p class="hint err" style="margin:0 2px 10px">이 기기는 다른 코드로 연동돼 있어요. 계속하면 지금 코드와는 연동이 끊기고 새 코드로 바뀌어요.</p>' : '') +
+    (mine.length ? '<p class="hint" style="margin:0 2px 10px">이 기기에 있는 여행 ' + mine.length + '개도 함께 합쳐져요. 같은 여행은 하나로 합치고, 겹치는 내용은 코드에 저장된 쪽을 써요.</p>' : '') +
+    '<p class="hint" style="margin:0 2px 12px">내가 만든 코드일 때만 연동해 주세요. 코드를 가진 사람은 이 기기의 여행도 볼 수 있게 돼요.</p>' +
+    '<div class="btn-row"><button class="btn-ghost" data-act="cancel">취소</button><button class="btn-primary" data-act="ok">연동하기</button></div>');
+  sheetClickHandler = function (act) {
+    Sheet.close();
+    if (act !== 'ok') return;
+    Cloud.connect(code);
+    toast('이 기기를 연동했어요');
+  };
+}
+
+/* 항상 최신 일정이 보이는 친구용 링크 */
+function openLiveShare(tripId) {
+  const t = state.trips.find(function (x) { return x.id === tripId; }) || trip();
+  const opts = { expenses: false, notes: true };
+  let working = false;
+  const linkOf = function (sh) { return baseUrl() + '#view=' + sh.s; };
+  function draw() {
+    const sh = Cloud.shareOf(t.id);
+    const o = sh || opts;
+    const row = function (key, label, sub) {
+      return '<button class="share-opt' + (o[key] ? ' on' : '') + '" data-act="opt" data-k="' + key + '" aria-pressed="' + !!o[key] + '"><span class="share-check">' + ICON.check + '</span>' +
+        '<span class="share-opt-t"><b>' + label + '</b><small>' + sub + '</small></span></button>';
+    };
+    Sheet.open('여행 공유',
+      '<div class="share-card"><div class="share-flag flag-box">' + flagSvg(t.code || t.country) + '</div>' +
+        '<div class="share-main"><b>' + esc(t.region) + '</b><small>' + esc(t.country) + ' · ' + dayCount(t) + '일 · 일정 ' + t.itinerary.length + '개</small></div></div>' +
+      '<p class="hint" style="margin:10px 2px 4px">친구는 이 여행 하나만 볼 수 있고 고칠 수는 없어요. 내가 일정을 고치면 친구가 보는 화면도 자동으로 바뀌어요.</p>' +
+      '<label class="lbl">친구에게 보여 줄 내용</label>' +
+      row('notes', '일정 메모', '각 일정에 적은 메모') +
+      row('expenses', '경비 내역', '지출 금액과 내역 (' + t.expenses.length + '건)') +
+      '<div style="height:12px"></div>' +
+      (sh
+        ? '<input class="field share-link" id="shLink" readonly aria-label="공유 링크" value="' + esc(linkOf(sh)) + '">' +
+          '<div class="btn-row" style="margin-top:8px"><button class="btn-ghost" data-act="copy">링크 복사</button>' +
+          (navigator.share ? '<button class="btn-primary" data-act="send">친구에게 보내기</button>' : '') + '</div>' +
+          '<button class="menu-row danger" data-act="off" style="margin-top:10px"><span class="mi">' + ICON.close + '</span>이 링크 끊기</button>'
+        : '<button class="btn-primary" data-act="make">공유 링크 만들기</button>'));
+  }
+  draw();
+  const copy = function () { const sh = Cloud.shareOf(t.id); if (sh) copyText(linkOf(sh), '링크를 복사했어요', '#shLink'); };
+  async function work(fn, msg) {
+    if (working) return;
+    working = true;
+    $('#sheetBody').classList.add('working');
+    const mark = $('#sheetBody').firstChild;
+    try { await fn(); if (msg) toast(msg); }
+    catch (e) { console.warn(e); toast('저장소에 연결하지 못해 바꾸지 못했어요'); }
+    working = false;
+    $('#sheetBody').classList.remove('working');
+    if (mark.isConnected && $('#sheetWrap').classList.contains('open')) draw();
+  }
+  sheetClickHandler = function (act, el) {
+    const sh = Cloud.shareOf(t.id);
+    if (act === 'opt') {
+      const k = el.dataset.k;
+      if (!sh) { opts[k] = !opts[k]; draw(); return; }
+      const next = {}; next[k] = !sh[k];
+      work(function () { return Cloud.changeShare(sh.s, next); }, '친구 화면에 반영했어요');
+    } else if (act === 'make') work(function () { return Cloud.createShare(t.id, opts); });
+    else if (act === 'copy') copy();
+    else if (act === 'send' && sh) sendLink(t.region + ' 여행 일정', t.region + ' 여행 일정을 공유해요', linkOf(sh), copy);
+    else if (act === 'off' && sh) {
+      openConfirm('링크를 끊을까요?', '이 링크를 받은 친구는 더 이상 일정을 볼 수 없어요. 다시 공유하려면 새 링크를 만들어 보내야 해요.', '링크 끊기', function () {
+        const mine = Object.keys(Cloud.shares).filter(function (s) { return Cloud.shares[s].trip === t.id && !Cloud.shares[s].off; });
+        Promise.all(mine.map(function (s) { return Cloud.changeShare(s, { off: true }); }))
+          .then(function () { toast('링크를 끊었어요'); }, function (e) { console.warn(e); toast('저장소에 연결하지 못해 링크를 끊지 못했어요'); });
+      });
+    }
+  };
+}
+
+/* 다른 탭에서 연동을 바꾸면 이 탭도 따라갑니다. */
+window.addEventListener('storage', function (e) {
+  if (e.key !== CLOUD_KEY || viewing || !state) return;
+  const code = Cloud.code;
+  let d = {};
+  try { d = JSON.parse(e.newValue || '{}') || {}; } catch (err) {}
+  if (cleanCode(d.code) !== code) { location.reload(); return; }
+  if (!code) { Cloud.shares = d.shares || {}; Cloud.pub = d.pub || {}; }
+});
+document.addEventListener('visibilitychange', function () { if (document.hidden && state) Cloud.touch(0); });
+document.addEventListener('focusout', function (e) { if (e.target.dataset && e.target.dataset.memo) Cloud.touch(); });
+
+/* ---------- 친구가 보는 화면 (보기 전용) ----------
+   이 화면에서는 이 기기에 저장된 내 여행을 읽지도 쓰지도 않습니다. */
+function viewMessage(title, text, retry) {
+  let el = $('#viewMsg');
+  if (!el) { el = document.createElement('div'); el.id = 'viewMsg'; document.body.appendChild(el); }
+  el.innerHTML = '<div><b>' + title + '</b><p>' + text + '</p>' + (retry ? '<button class="btn-primary" id="vmRetry">다시 하기</button>' : '') +
+    (retry === undefined ? '' : '<button class="btn-ghost" id="vmHome">내 여행 앱 열기</button>') + '</div>';
+  if ($('#vmRetry')) $('#vmRetry').onclick = function () { location.reload(); };
+  if ($('#vmHome')) $('#vmHome').onclick = goHome;
+}
+function goHome() { location.hash = ''; }
+async function bootViewer() {
+  document.body.classList.add('viewing');
+  if (!Cloud.on()) { viewMessage('일정을 열 수 없어요', '이 브라우저에서는 공유 링크를 열 수 없어요.', false); return; }
+  viewMessage('일정을 불러오고 있어요', '잠시만 기다려 주세요.');
+  const s = viewing.s;
+  const v = await Box.name(s, 'view'), key = await Box.key(s), path = 'shares/' + v + '/d';
+  let last = null, started = false, loading = false, again = false;
+  async function refresh() {
+    if (loading) { again = true; return; }
+    loading = true;
+    try {
+      const text = await Db.call(path);
+      if (text === null) viewMessage('볼 수 없는 링크예요', '공유한 사람이 링크를 끊었거나 링크가 잘렸을 수 있어요. 보내 준 친구에게 확인해 주세요.', false);
+      else if (text !== last) {
+        const p = await Box.open(key, text, v);
+        if (p.app !== 'triple-view' || !p.trip) throw new Error('공유 데이터 없음');
+        last = text;
+        viewing.data = p;
+        const next = Object.assign({}, p.trip, { id: 'view' });
+        if (!started) {
+          const t = normalizeTrip(next);
+          state = { version: 1, trips: [t], currentId: t.id, ui: defaultUi(t) };
+        } else applyTrip(trip(), next);
+        document.body.classList.toggle('no-exp', !p.expenses);
+        if (!p.expenses && state.ui.tab === 'expense') state.ui.tab = 'itinerary';
+        if (started) render(); else { started = true; startUi(); }
+        $('#viewMsg').remove();
+      } else if ($('#viewMsg')) $('#viewMsg').remove();
+    } catch (e) {
+      console.warn(e);
+      if (!started) viewMessage('일정을 불러오지 못했어요', '인터넷 연결을 확인하고 다시 해 주세요.', true);
+    }
+    loading = false;
+    if (again) { again = false; refresh(); }
+  }
+  $('#viewSave').onclick = async function () {
+    if (!viewing.data) return;
+    /* 내 앱에 있는 「공유받은 여행」 저장 화면으로 이어 줍니다. */
+    location.hash = 'share=' + await Share.encode({ app: 'triple-share', v: 1, trip: viewing.data.trip });
+  };
+  await refresh();
+  Db.watch(path, refresh);
+}
+
+/* =====================================================================
    8. 시작
    ===================================================================== */
-function boot() {
-  state = load();
-  const firstRun = !state;
-  if (!state) {
-    const st0 = sampleTrip();
-    state = { version: 1, trips: [st0], currentId: SAMPLE_ID, ui: defaultUi(st0) };
-    save();
-  }
-  if (!state.trips.length) state.trips = [sampleTrip()];
-  if (!state.trips.some((t) => t.id === state.currentId)) state.currentId = state.trips[0].id;
+function startUi() {
   const cur0 = trip();
   if (cur0 && !citiesOf(cur0).some((c) => c.id === state.ui.cityId)) {
     state.ui.cityId = citiesOf(cur0)[0] ? citiesOf(cur0)[0].id : '';
@@ -6500,10 +7208,29 @@ function boot() {
   render();
   MapView.fit();
   if (MapView.mode === 'leaflet') setTimeout(function () { if (MapView.map) MapView.map.invalidateSize(); }, 260);
-  ensureRecommendations(trip());
-  if (firstRun && !/^#(share|move)=/.test(location.hash || '')) {
+  if (!viewing) ensureRecommendations(trip());
+}
+
+function boot() {
+  const vw = VIEW_RE.exec(location.hash || '');
+  if (vw) { viewing = { s: vw[1], data: null }; bootViewer(); return; }
+  Cloud.load();
+  state = load();
+  const firstRun = !state;
+  /* 일정만 지워졌으면 '전부 지움'으로 보내지 않고 저장소에서 다시 받습니다. */
+  if (firstRun) Cloud.base = {};
+  if (!state) {
+    const st0 = sampleTrip();
+    state = { version: 1, trips: [st0], currentId: SAMPLE_ID, ui: defaultUi(st0) };
+    save();
+  }
+  if (!state.trips.length) state.trips = [sampleTrip()];
+  if (!state.trips.some((t) => t.id === state.currentId)) state.currentId = state.trips[0].id;
+  startUi();
+  if (firstRun && !Cloud.code && !/^#(share|move|code)=/.test(location.hash || '')) {
     setTimeout(function () {
       toast('다른 브라우저에서 쓰던 일정이 있나요?', '가져오는 법', function () {
+        if (Cloud.on()) { openSync(); return; }
         openConfirm('다른 브라우저의 일정 가져오기',
           '일정은 브라우저마다 따로 저장돼요. 일정을 넣었던 브라우저에서 더보기 → 「다른 브라우저로 내 여행 옮기기」로 링크를 만들고, 그 링크를 여기서 열면 그대로 옮겨져요.',
           '알겠어요', null, false);
@@ -6511,6 +7238,7 @@ function boot() {
     }, 900);
   }
   handleShareLink();
+  Cloud.start();
 
   window.__triple = {
     get state() { return state; },
