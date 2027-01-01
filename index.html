@@ -332,6 +332,24 @@
   .ap-status.err{color:#B4453F; background:#FFF6F5; border-color:#F6E2E0;}
   .ap-status span{min-width:0; word-break:keep-all;}
   .ap-status b{font-weight:800;}
+  .ap-status.warn{color:#8A5A00; background:#FFF9EC; border-color:#F5E7C4;}
+  .loc-tools{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;}
+  .loc-tools .chip svg{width:13px; height:13px;}
+  .loc-paste{margin-top:8px;}
+  .loc-paste .hint{margin-top:6px;}
+  .loc-add{font-size:10.5px; font-weight:700; color:var(--blue); background:#EEF5FF; border-radius:7px; padding:5px 8px; display:inline-flex; align-items:center; gap:3px;}
+  .loc-add svg{width:11px; height:11px;}
+  .viewing .loc-add{display:none;}
+  /* 지도에서 위치 고르기 */
+  .loc-pick{position:fixed; inset:0; z-index:150; max-width:520px; margin:0 auto; background:#F4F2EC; display:flex; flex-direction:column;}
+  .loc-pick-head{display:flex; align-items:center; justify-content:space-between; background:#fff; padding:calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;}
+  .loc-pick-head b{font-size:16px; font-weight:800; letter-spacing:-0.025em;}
+  .loc-pick-map{position:relative; flex:1; min-height:0;}
+  #locPickMap{position:absolute; inset:0; z-index:1; background:#F4F2EC;}
+  .loc-pin{position:absolute; left:50%; top:50%; width:38px; height:38px; margin:-37px 0 0 -19px; z-index:2; pointer-events:none; filter:drop-shadow(0 4px 5px rgba(15,23,42,.3));}
+  .loc-pin svg{width:38px; height:38px; display:block;}
+  .loc-pick-foot{background:#fff; padding:12px 16px calc(16px + var(--safe-b));}
+  .loc-pick-foot p{font-size:12.5px; color:var(--t2); text-align:center; margin:0 0 10px;}
   .ap-res{display:block;}
   .ap-res .ap-sec{font-size:10.5px; font-weight:800; color:#98A2AE; letter-spacing:0; margin:9px 2px 0;}
   .ap-res .res-row{margin-top:6px;}
@@ -1955,6 +1973,8 @@ function normalizeTrip(t) {
         cat: CATS[i.cat] ? i.cat : (mv === 'place' ? '기타' : '교통'),
         lat: mv === 'place' ? (Number(i.lat) || 0) : 0,
         lng: mv === 'place' ? (Number(i.lng) || 0) : 0,
+        /* 지도·주소로 직접 정한 위치(1). 이름을 고쳐도 위치를 다시 찾지 않습니다. */
+        pin: mv === 'place' && Number(i.pin) === 1 ? 1 : 0,
         day: Math.max(1, parseInt(i.day, 10) || 1),
         /* Day 1이 이틀로 묶였을 때 그 일정이 첫째 날(3/4, 0)인지 둘째 날(3/5, 1)인지 */
         subDay: (parseInt(i.subDay, 10) === 1) ? 1 : 0,
@@ -2332,22 +2352,9 @@ const MapView = {
     if (this.tileLayer) { try { this.map.removeLayer(this.tileLayer); } catch (e) {} }
     if (this.tileRef) { try { this.map.removeLayer(this.tileRef); } catch (e) {} }
     this.tileRef = null;
-    let layer;
-    if (kind === 'esri') {
-      layer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-        minZoom: 2, maxNativeZoom: 16, maxZoom: 19,
-        attribution: '지도 &copy; Esri, HERE, Garmin, &copy; OpenStreetMap'
-      });
-      this.tileRef = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-        minZoom: 2, maxNativeZoom: 16, maxZoom: 19
-      });
-    } else {
-      /* scale=2 → 512×512 리타이나 타일을 256 CSS px에 그려 아이폰 Retina에서도 선명합니다. */
-      layer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=ko&gl=KR&x={x}&y={y}&z={z}&scale=2', {
-        subdomains: ['0', '1', '2', '3'], tileSize: 256, minZoom: 2, maxNativeZoom: 19, maxZoom: 20,
-        attribution: '지도 &copy; Google'
-      });
-    }
+    const made = this.makeTiles(kind);
+    const layer = made.base;
+    this.tileRef = made.ref;
     let ok = 0, err = 0;
     layer.on('tileload', function () { ok++; self.tileOk++; });
     layer.on('tileerror', function () {
@@ -2362,6 +2369,23 @@ const MapView = {
     this.tileKind = kind;
     const credit = $('#mapCredit');
     if (credit) credit.textContent = kind === 'esri' ? '지도 © Esri · OpenStreetMap' : '지도 © Google';
+  },
+
+  /* 지도 타일 한 벌 만들기 (큰 지도와 위치 고르기 지도가 같이 씁니다) */
+  makeTiles(kind) {
+    if (kind === 'esri') {
+      return { base: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        minZoom: 2, maxNativeZoom: 16, maxZoom: 19,
+        attribution: '지도 &copy; Esri, HERE, Garmin, &copy; OpenStreetMap'
+      }), ref: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+        minZoom: 2, maxNativeZoom: 16, maxZoom: 19
+      }) };
+    }
+    /* scale=2 → 512×512 리타이나 타일을 256 CSS px에 그려 아이폰 Retina에서도 선명합니다. */
+    return { base: L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=ko&gl=KR&x={x}&y={y}&z={z}&scale=2', {
+        subdomains: ['0', '1', '2', '3'], tileSize: 256, minZoom: 2, maxNativeZoom: 19, maxZoom: 20,
+        attribution: '지도 &copy; Google'
+      }), ref: null };
   },
 
   useFallback(msg) {
@@ -3007,7 +3031,8 @@ function placeCardHtml(it, day, pinNo, idx, total) {
         sdChipHtml(it, day) +
         (it.time ? '<span class="stop-time">' + esc(it.time) + '</span>' : '') +
         '<span class="cat-tag">' + cat.e + ' ' + esc(it.cat) + '</span>' +
-        (located ? '<span class="coords">' + Number(it.lat).toFixed(4) + ', ' + Number(it.lng).toFixed(4) + '</span>' : '') +
+        (located ? '<span class="coords">' + Number(it.lat).toFixed(4) + ', ' + Number(it.lng).toFixed(4) + '</span>'
+          : '<button class="loc-add" data-act="edit" data-id="' + it.id + '">' + ICON.pin + ' 위치 넣기</button>') +
       '</div>' +
       (it.note ? '<div class="stop-note">' + esc(it.note) + '</div>' : '') +
     '</div>' +
@@ -3143,7 +3168,7 @@ function recommendHtml() {
       '<div class="empty"><b>아직 ' + esc(cname) + ' 추천 관광지가 없어요</b>' +
       '<div class="tiny">지도를 눌러 위치를 찍거나, 장소를 검색해 첫 장소를 담아 보세요.</div>' +
       '<div class="btn-row"><button class="btn-ghost" data-act="openSearch">장소 검색</button>' +
-      '<button class="btn-ghost" data-act="fitMap">지도 보기</button></div></div>';
+      '<button class="btn-ghost" data-act="openDirect">' + ICON.plus + ' 직접 추가</button></div></div>';
   }
 
   const cards = t.attractions.map((a, idx) => {
@@ -3163,6 +3188,7 @@ function recommendHtml() {
     '<div class="tiny" style="margin:8px 2px 12px">담을 Day를 고르고 <b>담기</b>를 누르면 일정과 지도에 바로 표시돼요.</div>' +
     cards +
     '<button class="btn-ghost" data-act="openSearch" style="margin-top:6px">' + ICON.search + ' 다른 장소 검색해서 담기</button>' +
+    '<button class="btn-ghost" data-act="openDirect" style="margin-top:8px">' + ICON.plus + ' 목록에 없는 장소 직접 추가</button>' +
     '<div class="hr-note">지도의 회색 점을 누르면 그 자리에서도 담을 수 있어요</div>';
 }
 
@@ -3620,7 +3646,8 @@ function openPlaceSearch() {
     '<div style="height:8px"></div>' +
     '<button class="btn-ghost" data-act="doSearch">' + ICON.search + ' 검색</button>' +
     '<p class="hint" id="psHint">OpenStreetMap 검색 결과예요. 지도를 직접 눌러 위치를 찍어 추가할 수도 있어요.</p>' +
-    '<div id="psResults"></div>',
+    '<div id="psResults"></div>' +
+    '<button class="btn-ghost" data-act="direct" style="margin-top:8px">' + ICON.plus + ' 찾는 곳이 없으면 직접 추가</button>',
     { focus: '#psInput' });
 
   let results = [];
@@ -3628,6 +3655,13 @@ function openPlaceSearch() {
 
   sheetClickHandler = function (act, el) {
     if (act === 'doSearch') doSearch();
+    else if (act === 'direct') {
+      const name = $('#psInput').value.trim().slice(0, 40);
+      Sheet.close();
+      setTimeout(function () {
+        openAddSchedule({ name: name, direct: true, day: state.ui.tab === 'recommend' ? state.ui.recDay : state.ui.day });
+      }, 180);
+    }
     else if (act === 'pick') {
       const r = results[parseInt(el.dataset.i, 10)];
       if (!r) return;
@@ -3660,7 +3694,7 @@ function openPlaceSearch() {
       }).slice(0, 8);
       if (!results.length) {
         hint.className = 'hint err';
-        hint.textContent = '결과가 없어요. 다른 이름으로 검색하거나 지도를 눌러 직접 추가해 주세요.';
+        hint.textContent = '결과가 없어요. 다른 이름으로 검색하거나 아래에서 직접 추가해 주세요.';
         return;
       }
       hint.className = 'hint';
@@ -3675,7 +3709,7 @@ function openPlaceSearch() {
     } catch (e) {
       console.warn(e);
       hint.className = 'hint err';
-      hint.textContent = '장소 검색을 불러오지 못했어요. 잠시 후 다시 시도하거나 지도를 눌러 직접 추가해 주세요.';
+      hint.textContent = '장소 검색을 불러오지 못했어요. 잠시 후 다시 시도하거나 아래에서 직접 추가해 주세요.';
     } finally {
       busy = false;
     }
@@ -4017,7 +4051,9 @@ function openAddSchedule(seed) {
   const t = trip();
   /* 수정 모드: 기존 일정의 id를 그대로 쓰고, 저장하면 그 자리를 바꿉니다 */
   const editing = seed.editId ? t.itinerary.find(function (i) { return i.id === seed.editId; }) || null : null;
-  const sheetTitle = editing ? '일정 수정' : '일정 추가';
+  /* 직접 추가: 이름과 위치를 사용자가 정하고, 이름으로 위치를 짐작하지 않습니다 */
+  const direct = !editing && !!seed.direct;
+  const sheetTitle = editing ? '일정 수정' : direct ? '장소 직접 추가' : '일정 추가';
   const saveLabel = editing ? '수정 저장' : '일정에 추가';
   const n = dayCount(t);
   const startCity = activeCity(t);
@@ -4027,7 +4063,13 @@ function openAddSchedule(seed) {
   let cat = CATS[seed.cat] ? seed.cat : '관광';
   const hasSeedCoord = isFinite(seed.lat) && isFinite(seed.lng) && !(seed.lat === 0 && seed.lng === 0);
   let coords = hasSeedCoord ? { lat: Number(seed.lat), lng: Number(seed.lng) } : null;
-  let coordSource = hasSeedCoord ? (editing ? 'pick' : 'seed') : '';
+  /* pick: 이름에 딸린 위치(이름을 고치면 지움) · map: 사용자가 정한 위치(이름을 고쳐도 유지) */
+  let coordSource = hasSeedCoord ? (editing ? (Number(seed.pin) === 1 ? 'map' : 'pick') : (seed.name ? 'seed' : 'map')) : '';
+  /* 위치 없이 담기. 'auto'는 이름으로 찾지 못해 제안한 상태라 이름을 고치면 풀립니다 */
+  let noLoc = direct || (editing && !hasSeedCoord && mode === 'place') ? 'on' : '';
+  let pasteOpen = false;
+  let pasteText = '';
+  let pasteResults = [];
   let pickedName = seed.name || '';
   let searchResults = [];
   let reverseDone = false;
@@ -4267,6 +4309,8 @@ function openAddSchedule(seed) {
 
   function coordText() {
     return coords ? '위치 확인됨 · ' + coords.lat.toFixed(5) + ', ' + coords.lng.toFixed(5)
+      : noLoc === 'auto' ? '이 이름으로는 위치를 찾지 못했어요. 지도나 주소로 정하거나, 위치 없이 담을 수 있어요'
+      : noLoc ? '위치 없이 담아요. 지도에 핀이 안 찍히고, 나중에 넣을 수 있어요'
       : '이름만 입력해도 ' + (t.region || '현재 도시') + ' 근처에서 위치를 자동으로 찾아 드려요';
   }
   function setStatus(kind, text) {
@@ -4274,6 +4318,98 @@ function openAddSchedule(seed) {
     if (!el) return;
     el.className = 'ap-status' + (kind ? ' ' + kind : '');
     el.innerHTML = ICON.pin + '<span>' + esc(text) + '</span>';
+  }
+
+  function statusKind() { return coords ? 'ok' : noLoc === 'auto' ? 'warn' : ''; }
+  function locToolsHtml() {
+    const canMap = MapView.mode === 'leaflet';
+    return (canMap ? '<button class="chip" data-act="locMap">' + ICON.pin + ' 지도에서 고르기</button>' : '') +
+      '<button class="chip' + (pasteOpen ? ' on' : '') + '" data-act="locPaste" aria-expanded="' + pasteOpen + '">주소·지도 링크</button>' +
+      '<button class="chip' + (!coords && noLoc ? ' on' : '') + '" data-act="locNone" aria-pressed="' + !!(!coords && noLoc) + '">위치 없이</button>';
+  }
+  function pasteHtml() {
+    if (!pasteOpen) return '';
+    return '<div class="ap-inrow">' +
+        '<input class="field" id="apLoc" aria-label="주소나 지도 링크" placeholder="주소나 지도 링크 붙여넣기" autocomplete="off" enterkeyhint="search" value="' + esc(pasteText) + '">' +
+        '<button class="ap-search" data-act="locFind">찾기</button>' +
+      '</div>' +
+      '<div id="apLocRes"><p class="hint">현지어 주소, 구글 지도 링크, 「33.5897, 130.4207」 같은 좌표를 넣을 수 있어요.</p></div>';
+  }
+  /* 위치가 바뀔 때마다 상태 줄·버튼·안내를 한 번에 맞춥니다 */
+  function refreshLoc(hintText) {
+    setStatus(statusKind(), coordText());
+    const tools = $('#apLocTools');
+    if (tools) tools.innerHTML = locToolsHtml();
+    const btn = $('#sheetBody [data-act="save"]');
+    if (btn) btn.textContent = noLoc === 'auto' && !coords ? '위치 없이 ' + saveLabel : saveLabel;
+    const hint = $('#apHint');
+    if (hint) { hint.className = 'hint' + (coords ? ' ok' : ''); hint.textContent = hintText || ''; }
+  }
+  function setPasteOpen(open) {
+    pasteOpen = open;
+    pasteResults = [];
+    const box = $('#apPaste');
+    if (box) box.innerHTML = pasteHtml();
+    const input = $('#apLoc');
+    if (input) {
+      input.addEventListener('input', function () { pasteText = this.value; });
+      input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); findPasted(); } });
+    }
+  }
+  /* 사용자가 지도·주소·링크로 정한 위치 */
+  function setOwnCoords(c, name) {
+    coords = { lat: c.lat, lng: c.lng };
+    coordSource = 'map';
+    noLoc = '';
+    pasteText = '';
+    setPasteOpen(false);
+    $('#apResults').innerHTML = '';
+    const d = haversine(cityCenter(), coords);
+    refreshLoc(d > 300000 ? cityCenter().name + '에서 ' + fmtDist(d) + ' 떨어진 곳이에요. 위치가 맞는지 확인해 주세요.' : '이 위치로 핀을 찍어요.');
+    const input = $('#apName');
+    if (name && input && !input.value.trim()) { input.value = name.slice(0, 40); placeName = input.value; }
+    suggestName();
+  }
+  /* 이름이 비어 있으면 좌표의 주소에서 이름을 채웁니다 */
+  function suggestName() {
+    const at = coords;
+    if (!at || ($('#apName') && $('#apName').value.trim())) return;
+    nominatim('reverse', { lat: String(at.lat), lon: String(at.lng), zoom: '18' })
+      .then(function (r) {
+        const input = $('#apName');
+        if (!input || !r || coords !== at || input.value.trim()) return;
+        const name = placeNameFrom(r);
+        if (name) {
+          input.value = name.slice(0, 40);
+          placeName = input.value;
+          const hint = $('#apHint');
+          if (hint) { hint.className = 'hint ok'; hint.textContent = '주소에서 이름을 채웠어요. 필요하면 고쳐 주세요.'; }
+        }
+      })
+      .catch(function () {});
+  }
+  async function findPasted() {
+    const box = $('#apLocRes');
+    const say = function (txt, err) { box.innerHTML = '<p class="hint' + (err ? ' err' : '') + '">' + esc(txt) + '</p>'; };
+    const text = pasteText.trim();
+    if (!text) { say('주소나 지도 링크를 넣어 주세요.', true); return; }
+    const got = parseLocText(text);
+    if (got.lat !== undefined) { setOwnCoords(got, got.name); return; }
+    if (!got.query) {
+      say(got.short ? '짧은 링크는 앱에서 열어 볼 수 없어요. 지도 앱에서 주소를 복사해 붙여넣거나, 지도에서 골라 주세요.'
+        : '이 링크에서는 위치를 찾지 못했어요. 주소를 붙여넣거나 지도에서 골라 주세요.', true);
+      return;
+    }
+    say('위치를 찾는 중…');
+    const list = (await smartPlaceSearch(got.query, cityCenter())).slice(0, 5);
+    if (!box.isConnected) return;
+    if (!list.length) { say('이 주소로는 찾지 못했어요. 건물 이름이나 층을 빼고 다시 찾거나, 지도에서 골라 주세요.', true); return; }
+    pasteResults = list;
+    box.innerHTML = list.map(function (r, i) {
+      const d = haversine(cityCenter(), { lat: Number(r.lat), lng: Number(r.lon) });
+      return '<button class="res-row" data-act="pickLoc" data-i="' + i + '"><span class="res-main"><b>' + esc(placeNameFrom(r) || got.query) + '</b><small>' +
+        esc((r.display_name || '').slice(0, 90)) + ' · ' + fmtDist(d) + '</small></span></button>';
+    }).join('');
   }
 
   /* 현재 출발·도착지의 시간대와 시차(분). 자동 계산이 기본이고, 사용자가 고르면 그 값을 씁니다. */
@@ -4575,7 +4711,7 @@ function openAddSchedule(seed) {
   }
 
   function headHtml() {
-    return typeTabs() +
+    return (direct ? '' : typeTabs()) +
       '<label class="lbl">도시 <span class="opt">어느 도시 일정인가요</span></label>' +
       '<div class="chips wrap" id="apCities">' + cityChipsHtml() + '</div>' +
       '<label class="lbl">Day</label>' +
@@ -4594,19 +4730,22 @@ function openAddSchedule(seed) {
     }).join('');
     return '<label class="lbl">장소·일정 이름</label>' +
       '<div class="ap-inrow">' +
-        '<input class="field" id="apName" placeholder="예: 오호리 공원" maxlength="40" autocomplete="off" value="' + esc(placeName) + '">' +
+        '<input class="field" id="apName" placeholder="' + (direct ? '예: 민지네 집, 골목 안 라멘집' : '예: 오호리 공원') + '" maxlength="40" autocomplete="off" value="' + esc(placeName) + '">' +
         '<button class="ap-search" data-act="search">' + ICON.search + ' 검색</button>' +
       '</div>' +
-      (quickChips ? '<div class="chips quick" style="margin-top:8px" id="apQuick">' + quickChips + '</div>' : '') +
+      (quickChips && !direct ? '<div class="chips quick" style="margin-top:8px" id="apQuick">' + quickChips + '</div>' : '') +
       '<div id="apResults"></div>' +
-      '<div class="ap-status' + (coords ? ' ok' : '') + '" id="apStatus">' + ICON.pin + '<span>' + esc(coordText()) + '</span></div>' +
+      '<label class="lbl">위치</label>' +
+      '<div class="ap-status ' + statusKind() + '" id="apStatus" style="margin-top:0">' + ICON.pin + '<span>' + esc(coordText()) + '</span></div>' +
+      '<div class="loc-tools" id="apLocTools">' + locToolsHtml() + '</div>' +
+      '<div class="loc-paste" id="apPaste"></div>' +
       '<label class="lbl">카테고리</label>' +
       '<div class="chips wrap" id="apCats">' + catChips + '</div>' +
       '<label class="lbl">시간 <span class="opt">선택</span></label>' +
       '<input class="field" id="apTime" type="time" value="' + esc(placeTime) + '">' +
       '<label class="lbl">메모 <span class="opt">선택</span></label>' +
       '<input class="field" id="apNote" placeholder="예: 2번 출구, 예약 12:30" maxlength="60" autocomplete="off" value="' + esc(placeNote) + '">' +
-      '<p class="hint" id="apHint">' + (coords ? '지도에서 찍은 위치로 추가해요.' : '추천 칩이나 검색 결과를 고르면 그 자리에 핀이 찍혀요.') + '</p>' +
+      '<p class="hint" id="apHint">' + (coords ? '이 위치로 핀을 찍어요.' : noLoc ? '' : '추천 칩이나 검색 결과를 고르면 그 자리에 핀이 찍혀요.') + '</p>' +
       '<div style="height:10px"></div>' +
       '<button class="btn-primary" data-act="save">' + saveLabel + '</button>';
   }
@@ -4784,10 +4923,10 @@ function openAddSchedule(seed) {
           if (coordSource === 'pick' && coords && this.value.trim() !== pickedName) {
             coords = null;
             coordSource = '';
-            setStatus('', coordText());
-            const hint = $('#apHint');
-            hint.className = 'hint';
-            hint.textContent = '이름을 고쳤어요. 추가할 때 이 이름으로 위치를 다시 찾아 드려요.';
+            refreshLoc('이름을 고쳤어요. 추가할 때 이 이름으로 위치를 다시 찾아 드려요.');
+          } else if (noLoc === 'auto') {
+            noLoc = '';
+            refreshLoc();
           }
         });
       }
@@ -4796,21 +4935,10 @@ function openAddSchedule(seed) {
       const noteField = $('#apNote');
       if (noteField) noteField.addEventListener('input', function () { placeNote = this.value; });
 
+      if (pasteOpen) setPasteOpen(true);
       if (coords && !seed.name && !reverseDone) {
         reverseDone = true;
-        nominatim('reverse', { lat: String(coords.lat), lon: String(coords.lng), zoom: '18' })
-          .then(function (r) {
-            const input = $('#apName');
-            if (!input || !r || input.value.trim()) return;
-            const name = placeNameFrom(r);
-            if (name) {
-              input.value = name;
-              placeName = name;
-              const hint = $('#apHint');
-              if (hint) { hint.className = 'hint ok'; hint.textContent = '주소에서 이름을 채웠어요. 필요하면 고쳐 주세요.'; }
-            }
-          })
-          .catch(function () {});
+        suggestName();
       }
       return;
     }
@@ -4917,7 +5045,7 @@ function openAddSchedule(seed) {
       const list = await smartPlaceSearch(q, cityCenter());
       searchResults = list.slice(0, 6);
       if (!searchResults.length) {
-        box.innerHTML = '<p class="hint err">검색 결과가 없어요. 이름 그대로 추가하면 ' + esc(t.region) + ' 근처에 배치해 드려요.</p>';
+        box.innerHTML = '<p class="hint err">검색 결과가 없어요. 이름은 그대로 두고, 아래에서 위치를 지도나 주소로 정할 수 있어요.</p>';
         return;
       }
       box.innerHTML = searchResults.map((r, i) => {
@@ -4929,7 +5057,7 @@ function openAddSchedule(seed) {
       }).join('');
     } catch (e) {
       console.warn(e);
-      box.innerHTML = '<p class="hint err">검색을 불러오지 못했어요. 이름 그대로 추가하면 근처에 배치해 드려요.</p>';
+      box.innerHTML = '<p class="hint err">검색을 불러오지 못했어요. 아래에서 위치를 지도로 정하거나 위치 없이 담을 수 있어요.</p>';
     }
   }
 
@@ -4956,21 +5084,30 @@ function openAddSchedule(seed) {
     if (btn && btn.disabled) return;
     if (btn) btn.disabled = true;
     let c = coords;
-    let autoPlaced = false;
+    if (!c && noLoc) c = { lat: 0, lng: 0 };
     if (!c) {
       hint.className = 'hint';
       hint.textContent = '「' + name + '」 위치를 찾는 중…';
       const cc = cityCenter();
       const geo = await geocodeByName(name, cc);
-      if (geo) c = geo;
-      else { c = placeNear(cc, name); autoPlaced = true; }
+      if (!nameInput.isConnected) return;
+      if (coords || geo) c = coords || geo;
+      else {
+        /* 엉뚱한 곳에 핀을 찍지 않고, 위치를 정할지 물어봅니다 */
+        if (btn) btn.disabled = false;
+        noLoc = 'auto';
+        refreshLoc();
+        $('#apStatus').scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
     }
     const timeEl = $('#apTime');
     const noteEl = $('#apNote');
     const timeVal = (timeEl && timeEl.value || '').slice(0, 5);
     const noteVal = (noteEl && noteEl.value || '').trim();
     const item = {
-      id: uid(), type: 'place', cityId: cityId, name: name, cat: cat, lat: c.lat, lng: c.lng, day: day,
+      id: uid(), type: 'place', cityId: cityId, name: name, cat: cat, lat: c.lat, lng: c.lng,
+      pin: coords && coordSource === 'map' ? 1 : 0, day: day,
       subDay: subDayActive() ? effSubDay() : 0,
       time: /^\d{2}:\d{2}$/.test(timeVal) ? timeVal : '', note: noteVal
     };
@@ -4986,7 +5123,7 @@ function openAddSchedule(seed) {
     render();
     if (MapView.mode === 'leaflet' && MapView.map) MapView.fitDay();
     setTimeout(function () { highlightItem(item.id, false); }, 180);
-    toast(name + ' · Day ' + day + (subDayActive() ? ' (' + subDayLabel(t, item.subDay) + ')' : '') + (editing ? ' 일정을 수정했어요' : '에 담았어요') + (autoPlaced ? ' · 위치는 도시 근처' : ''));
+    toast(name + ' · Day ' + day + (subDayActive() ? ' (' + subDayLabel(t, item.subDay) + ')' : '') + (editing ? ' 일정을 수정했어요' : '에 담았어요') + (hasCoords(item) ? '' : ' · 위치 없음'));
   }
 
   function saveMove() {
@@ -5224,6 +5361,25 @@ function openAddSchedule(seed) {
       if (act === 'cat') {
         cat = el.dataset.v;
         $$('#apCats .chip').forEach((c) => c.classList.toggle('on', c.dataset.v === cat));
+      } else if (act === 'locMap') {
+        const saveBtn = $('#sheetBody [data-act="save"]');
+        if (saveBtn && saveBtn.disabled) return;
+        openLocPick(coords || cityCenter(), coords ? 16 : 14, setOwnCoords);
+      } else if (act === 'locPaste') {
+        setPasteOpen(!pasteOpen);
+        $('#apLocTools').innerHTML = locToolsHtml();
+        if (pasteOpen) $('#apLoc').focus();
+      } else if (act === 'locNone') {
+        noLoc = !coords && noLoc === 'on' ? '' : 'on';
+        coords = null;
+        coordSource = '';
+        $$('#apQuick .chip').forEach((c) => c.classList.remove('on'));
+        refreshLoc();
+      } else if (act === 'locFind') {
+        findPasted();
+      } else if (act === 'pickLoc') {
+        const r = pasteResults[parseInt(el.dataset.i, 10)];
+        if (r) setOwnCoords({ lat: Number(r.lat), lng: Number(r.lon) });
       } else if (act === 'search') {
         doInlineSearch();
       } else if (act === 'pickRes') {
@@ -5237,10 +5393,8 @@ function openAddSchedule(seed) {
         $('#apName').value = nm;
         $('#apResults').innerHTML = '';
         $$('#apQuick .chip').forEach((c) => c.classList.remove('on'));
-        setStatus('ok', coordText());
-        const hint = $('#apHint');
-        hint.className = 'hint ok';
-        hint.textContent = '이 위치로 핀을 찍어요.';
+        noLoc = '';
+        refreshLoc('이 위치로 핀을 찍어요.');
       } else if (act === 'quick') {
         const a = quickOf()[parseInt(el.dataset.i, 10)];
         if (!a) return;
@@ -5253,10 +5407,8 @@ function openAddSchedule(seed) {
         $('#apResults').innerHTML = '';
         $$('#apQuick .chip').forEach((c) => c.classList.toggle('on', c === el));
         $$('#apCats .chip').forEach((c) => c.classList.toggle('on', c.dataset.v === cat));
-        setStatus('ok', coordText());
-        const hint = $('#apHint');
-        hint.className = 'hint ok';
-        hint.textContent = '추천 장소의 위치로 핀을 찍어요.';
+        noLoc = '';
+        refreshLoc('추천 장소의 위치로 핀을 찍어요.');
       } else if (act === 'save') {
         saveItem();
       }
@@ -5624,14 +5776,91 @@ function koDisplayName(r) {
   return r._ko + ' (' + nm + ')';
 }
 
-/* 좌표를 못 찾았을 때: 도시 중심 근처에 이름 기반으로 흩어 놓기 */
-function placeNear(center, name) {
-  const h = hashStr(String(name || 'place'));
-  const ang = ((h % 360) * Math.PI) / 180;
-  const r = 0.0022 + (((h >>> 9) % 1000) / 1000) * 0.0034;
-  const lat = Number(center.lat) || 0, lng = Number(center.lng) || 0;
-  const cos = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
-  return { lat: lat + Math.cos(ang) * r, lng: lng + (Math.sin(ang) * r) / cos };
+/* 붙여넣은 글에서 위치 읽기 → { lat, lng, name } 또는 검색할 { query }, 짧은 링크면 { short } */
+function parseLocText(text) {
+  const raw = String(text || '').trim();
+  const N = '(-?\\d{1,3}(?:\\.\\d+)?)';
+  const at = function (m, name) {
+    const lat = m ? Number(m[1]) : NaN, lng = m ? Number(m[2]) : NaN;
+    return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat || lng) ? { lat: lat, lng: lng, name: name || '' } : null;
+  };
+  const urlM = /https?:\/\/\S+/i.exec(raw);
+  if (!urlM) return at(new RegExp('^\\(?\\s*' + N + '\\s*[,\\s]\\s*' + N + '\\s*\\)?$').exec(raw)) || { query: raw };
+
+  const dec = function (v) { try { return decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) { return v; } };
+  const url = dec(urlM[0]);
+  let params = new URLSearchParams();
+  try { params = new URL(urlM[0]).searchParams; } catch (e) {}
+  const placeM = /\/maps\/(?:place|search)\/([^/@?]+)/.exec(urlM[0]);
+  const coordRe = new RegExp('^\\s*' + N + '\\s*,\\s*' + N + '\\s*$');
+  let name = placeM ? dec(placeM[1]).trim() : '';
+  /* 「33°35'23.0"N …」 같은 좌표 제목은 이름이 아닙니다 */
+  if (/°/.test(name) || coordRe.test(name)) name = '';
+  /* 장소 자체의 좌표(!3d!4d)를 화면 중심(@)보다 먼저 씁니다 */
+  const all = url.match(new RegExp('!3d' + N + '!4d' + N, 'g'));
+  let hit = all && at(new RegExp('!3d' + N + '!4d' + N).exec(all[all.length - 1]), name);
+  let words = '';
+  ['coordinate', 'll', 'query', 'q', 'destination', 'daddr', 'address'].forEach(function (k) {
+    const v = (params.get(k) || '').trim();
+    if (!v || hit) return;
+    hit = at(coordRe.exec(v), name || (k === 'll' || k === 'coordinate' ? (params.get('name') || params.get('q') || '') : ''));
+    if (!hit && !words) words = v;
+  });
+  if (!hit && params.get('mlat')) hit = at([0, params.get('mlat'), params.get('mlon')]);
+  if (!hit) {
+    const kakao = new RegExp('/link/(?:map|to)/(?:([^,/]*),)?' + N + ',' + N).exec(url);
+    if (kakao) hit = at([0, kakao[2], kakao[3]], kakao[1]);
+  }
+  if (!hit && !words) hit = at(new RegExp('@' + N + ',' + N).exec(url), name) || at(new RegExp('#map=[\\d.]+/' + N + '/' + N).exec(url));
+  if (hit) return hit;
+  /* 공유 글에 주소나 이름이 같이 있으면 그것으로 찾습니다 */
+  const around = raw.replace(urlM[0], ' ').replace(/\s+/g, ' ').trim();
+  return { query: words || name || around, short: /\/\/(maps\.app\.goo\.gl|goo\.gl|naver\.me|kko\.to|g\.co|maps\.apple)\b/i.test(urlM[0]) };
+}
+
+/* 지도를 움직여 가운데 핀으로 위치 고르기. 열려 있던 시트는 그대로 뒤에 둡니다 */
+function openLocPick(center, zoom, done) {
+  const el = document.createElement('div');
+  el.className = 'loc-pick';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', '지도에서 위치 고르기');
+  el.innerHTML = '<div class="loc-pick-head"><b>지도에서 위치 고르기</b><button class="sheet-close" data-x aria-label="닫기">' + ICON.close + '</button></div>' +
+    '<div class="loc-pick-map"><div id="locPickMap"></div><div class="loc-pin">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1B7CFC" stroke="#fff" stroke-width="1.2" d="M12 23.4C8 18.6 4.8 14.6 4.8 9.9a7.2 7.2 0 0 1 14.4 0c0 4.7-3.2 8.7-7.2 13.5z"/><circle cx="12" cy="9.9" r="2.8" fill="#fff"/></svg></div></div>' +
+    '<div class="loc-pick-foot"><p>지도를 움직이거나 눌러서 핀을 맞춰 주세요</p><button class="btn-primary" data-ok>이 위치로 정하기</button></div>';
+  document.body.appendChild(el);
+  const map = L.map($('#locPickMap'), { zoomControl: false, attributionControl: false, zoomSnap: 0.5, wheelPxPerZoomLevel: 90 })
+    .setView([center.lat, center.lng], zoom);
+  const tiles = MapView.makeTiles(MapView.tileKind);
+  tiles.base.addTo(map);
+  if (tiles.ref) tiles.ref.addTo(map);
+  /* 이미 담은 장소를 함께 보여 주어 위치를 가늠하기 쉽게 */
+  cityView().itinerary.filter(hasCoords).forEach(function (i) {
+    L.circleMarker([i.lat, i.lng], { radius: 6, weight: 2.5, color: '#fff', fillColor: dayColor(i.day), fillOpacity: 1, interactive: false })
+      .bindTooltip(esc(i.name), { permanent: true, direction: 'top', offset: [0, -4], className: 'pin-tip' }).addTo(map);
+  });
+  map.on('click', function (e) { map.panTo(e.latlng); });
+  function close() {
+    document.removeEventListener('keydown', onKey, true);
+    map.remove();
+    el.remove();
+  }
+  function onKey(e) {
+    if (e.key !== 'Escape') return;
+    e.stopPropagation();
+    close();
+  }
+  document.addEventListener('keydown', onKey, true);
+  el.addEventListener('click', function (e) {
+    if (e.target.closest('[data-x]')) close();
+    else if (e.target.closest('[data-ok]')) {
+      const c = map.getCenter().wrap();
+      close();
+      done({ lat: c.lat, lng: c.lng });
+    }
+  });
+  $('[data-ok]', el).focus();
 }
 
 function dayChipsHtml(n, sel, withNew) {
@@ -6141,7 +6370,7 @@ $('#tabBody').addEventListener('click', function (e) {
   else if (act === 'goRecommend') { state.ui.tab = 'recommend'; save(); renderTabs(); renderBody(); }
   else if (act === 'openAdd') { openAddSchedule(); }
   else if (act === 'openSearch') { openPlaceSearch(); }
-  else if (act === 'fitMap') { MapView.fit(); }
+  else if (act === 'openDirect') { openAddSchedule({ direct: true, day: state.ui.recDay }); }
   else if (act === 'recDay') { state.ui.recDay = parseInt(el.dataset.day, 10); save(); renderBody(); }
   else if (act === 'addRec') { addRec(parseInt(el.dataset.i, 10)); }
   else if (act === 'addExp') { openExpense('', el.dataset.date || ''); }
