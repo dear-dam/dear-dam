@@ -547,6 +547,39 @@
   .exp-del + .exp-del{margin-left:-8px;}
   .exp-del:active{background:#F6F7F9; color:#8B95A1;}
 
+  .exp-val{text-align:right;}
+  .exp-val small{display:block; font-size:11px; font-weight:650; color:var(--t3); margin-top:1px;}
+  .rate-row{
+    display:flex; align-items:center; gap:8px; width:100%; margin-top:14px; padding:10px 12px;
+    border-radius:12px; background:#F7F8FA; text-align:left; font-size:12.5px; font-weight:700; color:#3F4854;
+  }
+  .rate-row:active{background:#EFF1F4;}
+  .rate-row span{flex:1; min-width:0;}
+  .rate-row small{font-size:11px; font-weight:600; color:#8B95A1; margin-left:5px;}
+  .rate-row em{font-style:normal; color:var(--blue); flex:0 0 auto;}
+  .exp-view{margin-bottom:10px;}
+  .exp-view .seg-btn{height:34px; font-size:12.5px;}
+  .exp-day{border-bottom:1px solid #F4F6F8;}
+  .exp-day:last-child{border-bottom:0;}
+  .exp-day-h{display:flex; align-items:center; gap:7px; width:100%; min-height:50px; padding:0 4px; text-align:left;}
+  .exp-day-h .dot{width:8px; height:8px; border-radius:50%; flex:0 0 auto;}
+  .exp-day-h b{font-size:14px; font-weight:750; white-space:nowrap;}
+  .exp-day-h small{flex:1; min-width:0; font-size:11.5px; font-weight:600; color:#8B95A1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .exp-day-h .sum{font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .exp-day-h.zero .sum{color:#B0B8C1; font-weight:700;}
+  .exp-day-h svg{width:15px; height:15px; color:#B0B8C1; flex:0 0 auto; transition:transform .18s ease;}
+  .exp-day.open .exp-day-h svg{transform:rotate(180deg);}
+  .exp-day-b{padding:0 0 10px 12px;}
+  .exp-day-b .chip{margin-top:8px;}
+  .rate-box{margin-top:8px; padding:12px 14px; border-radius:12px; background:#F2F7FF;}
+  .rate-box[hidden]{display:none;}
+  .rate-won{display:flex; align-items:baseline; justify-content:space-between; font-size:12.5px; font-weight:650; color:#4E5968;}
+  .rate-won b{font-size:18px; font-weight:800; color:var(--t1); font-variant-numeric:tabular-nums;}
+  .rate-edit{display:flex; align-items:center; gap:7px; margin-top:10px; font-size:13px; font-weight:700; color:#4E5968; white-space:nowrap;}
+  .rate-edit .field{flex:1; min-width:0; height:42px; background:#fff; text-align:right; font-weight:700;}
+  .rate-foot{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; font-size:11.5px; color:#6B7684;}
+  .rate-foot button{color:var(--blue); font-weight:700; padding:6px 0; flex:0 0 auto;}
+
   /* ---------- buttons ---------- */
   .btn-primary{
     width:100%; height:50px; border-radius:14px; background:var(--blue); color:#fff;
@@ -1023,6 +1056,120 @@ const EXP_CATS = [
   { name: '숙소', color: '#7B61FF', e: PIC.bed },
   { name: '여가', color: '#00B26B', e: PIC.ticket }
 ];
+/* ---------- 통화 · 환율 ----------
+   n: 읽는 이름, unit: 환율을 보여주는 단위(100엔 = ○원), dp: 소수 자릿수 */
+const CURRENCIES = {
+  KRW: { n: '원', unit: 1, dp: 0 },
+  JPY: { n: '엔', unit: 100, dp: 0 }, TWD: { n: '대만달러', unit: 1, dp: 0 }, THB: { n: '바트', unit: 1, dp: 2 },
+  VND: { n: '동', unit: 100, dp: 0 }, EUR: { n: '유로', unit: 1, dp: 2 }, USD: { n: '달러', unit: 1, dp: 2 },
+  GBP: { n: '파운드', unit: 1, dp: 2 }, CHF: { n: '스위스프랑', unit: 1, dp: 2 }, AUD: { n: '호주달러', unit: 1, dp: 2 },
+  CAD: { n: '캐나다달러', unit: 1, dp: 2 }, SGD: { n: '싱가포르달러', unit: 1, dp: 2 }, IDR: { n: '루피아', unit: 100, dp: 0 },
+  MYR: { n: '링깃', unit: 1, dp: 2 }, PHP: { n: '페소', unit: 1, dp: 2 }, CNY: { n: '위안', unit: 1, dp: 2 },
+  HKD: { n: '홍콩달러', unit: 1, dp: 2 }, MOP: { n: '파타카', unit: 1, dp: 2 }, TRY: { n: '리라', unit: 1, dp: 2 },
+  CZK: { n: '코루나', unit: 1, dp: 2 }, NZD: { n: '뉴질랜드달러', unit: 1, dp: 2 }, AED: { n: '디르함', unit: 1, dp: 2 },
+  SEK: { n: '크로나', unit: 1, dp: 2 }, NOK: { n: '크로네', unit: 1, dp: 2 }, DKK: { n: '크로네', unit: 1, dp: 2 },
+  PLN: { n: '즈워티', unit: 1, dp: 2 }, ISK: { n: '크로나', unit: 100, dp: 0 }, RUB: { n: '루블', unit: 1, dp: 2 },
+  INR: { n: '루피', unit: 1, dp: 2 }, MXN: { n: '페소', unit: 1, dp: 2 }, BRL: { n: '헤알', unit: 1, dp: 2 },
+  ARS: { n: '페소', unit: 100, dp: 2 }, CLP: { n: '페소', unit: 100, dp: 0 }, PEN: { n: '솔', unit: 1, dp: 2 },
+  EGP: { n: '파운드', unit: 1, dp: 2 }, ZAR: { n: '랜드', unit: 1, dp: 2 }, MAD: { n: '디르함', unit: 1, dp: 2 },
+  ILS: { n: '셰켈', unit: 1, dp: 2 }, SAR: { n: '리얄', unit: 1, dp: 2 }, QAR: { n: '리얄', unit: 1, dp: 2 },
+  KZT: { n: '텡게', unit: 100, dp: 0 }, MNT: { n: '투그릭', unit: 100, dp: 0 }, LAK: { n: '킵', unit: 100, dp: 0 },
+  KHR: { n: '리엘', unit: 100, dp: 0 }, MMK: { n: '짯', unit: 100, dp: 0 }, NPR: { n: '루피', unit: 1, dp: 2 },
+  LKR: { n: '루피', unit: 1, dp: 2 }, HUF: { n: '포린트', unit: 100, dp: 0 }
+};
+const COUNTRY_CUR = (function () {
+  const m = {
+    KR: 'KRW', JP: 'JPY', TW: 'TWD', TH: 'THB', VN: 'VND', GB: 'GBP', CH: 'CHF', AU: 'AUD', CA: 'CAD', SG: 'SGD',
+    ID: 'IDR', MY: 'MYR', PH: 'PHP', CN: 'CNY', HK: 'HKD', MO: 'MOP', TR: 'TRY', CZ: 'CZK', NZ: 'NZD', AE: 'AED',
+    SE: 'SEK', NO: 'NOK', DK: 'DKK', PL: 'PLN', IS: 'ISK', RU: 'RUB', IN: 'INR', MX: 'MXN', BR: 'BRL', AR: 'ARS',
+    CL: 'CLP', PE: 'PEN', EG: 'EGP', ZA: 'ZAR', MA: 'MAD', IL: 'ILS', SA: 'SAR', QA: 'QAR', KZ: 'KZT', MN: 'MNT',
+    LA: 'LAK', KH: 'KHR', MM: 'MMK', NP: 'NPR', LK: 'LKR', HU: 'HUF'
+  };
+  'FR IT ES DE PT GR AT NL BE FI IE HR SI SK LT LV EE BG'.split(' ').forEach(function (c) { m[c] = 'EUR'; });
+  return m;
+})();
+/* 여행지 통화. 표에 없는 나라는 달러로 봅니다. */
+const localCur = (t) => COUNTRY_CUR[(t && (t.code || isoCode(t.country))) || ''] || 'USD';
+const isForeignCur = (c) => c !== 'KRW' && Object.prototype.hasOwnProperty.call(CURRENCIES, c);
+const curText = (cur, n) => Number(n).toLocaleString('ko-KR', { maximumFractionDigits: CURRENCIES[cur].dp }) + CURRENCIES[cur].n;
+/* 100엔 = 823.8원 처럼 보여줄 숫자 (rate는 1단위당 원) */
+const rateNum = (cur, rate) => {
+  const v = rate * CURRENCIES[cur].unit;
+  return v.toLocaleString('ko-KR', { maximumFractionDigits: v >= 100 ? 1 : 2 });
+};
+const rateUnitText = (cur) => CURRENCIES[cur].unit + CURRENCIES[cur].n;
+/* 입력칸 숫자에 쉼표를 넣고, 소수를 쓰는 통화만 소수점을 남깁니다. */
+function fmtNumInput(v, dp) {
+  const raw = String(v || '').replace(dp ? /[^\d.]/g : /[^\d]/g, '');
+  const i = raw.indexOf('.');
+  const int = (i < 0 ? raw : raw.slice(0, i)).slice(0, 11);
+  const head = int ? Number(int).toLocaleString('ko-KR') : (i >= 0 ? '0' : '');
+  return i < 0 ? head : head + '.' + raw.slice(i + 1).replace(/\./g, '').slice(0, dp);
+}
+const numOf = (v) => Number(String(v || '').replace(/,/g, '')) || 0;
+
+/* 환율은 하루에 한 번 바뀌는 무료 공개 자료(currency-api)에서 가져옵니다. 보내는 정보는 통화 이름뿐이에요. */
+async function fetchRate(cur) {
+  const c = cur.toLowerCase();
+  const urls = [
+    'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/' + c + '.json',
+    'https://latest.currency-api.pages.dev/v1/currencies/' + c + '.json'
+  ];
+  for (const url of urls) {
+    const ctl = new AbortController();
+    const timer = setTimeout(function () { ctl.abort(); }, 7000);
+    try {
+      /* 브라우저가 며칠 지난 환율을 다시 쓰지 않도록 매번 새 자료인지 확인합니다. */
+      const res = await fetch(url, { cache: 'no-cache', signal: ctl.signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const rate = Number(data && data[c] && data[c].krw);
+      if (!(rate > 0) || !isFinite(rate)) throw new Error('환율 없음');
+      return { rate: rate, manual: false, date: isoDateStr(data.date) || todayISO(), at: todayISO() };
+    } catch (e) {
+      console.warn('환율을 불러오지 못했어요', url, e);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+/* 여행에 저장된 환율. 직접 넣은 환율은 자동으로 덮어쓰지 않습니다. */
+async function ensureRate(t, cur) {
+  const r = t.rates[cur];
+  if (r && (r.manual || r.at === todayISO())) return r;
+  const f = await fetchRate(cur);
+  const now = t.rates[cur];
+  if (!f || (now && now.manual)) return now || null;
+  t.rates[cur] = f;
+  save();
+  return f;
+}
+const rateTried = new Set();
+function refreshTabRate(t) {
+  const cur = localCur(t);
+  const key = t.id + '|' + cur + '|' + todayISO();
+  if (!isForeignCur(cur) || rateTried.has(key)) return;
+  rateTried.add(key);
+  const before = t.rates[cur];
+  ensureRate(t, cur).then(function (r) {
+    if (r !== before && state.ui.tab === 'expense' && trip() === t) renderBody();
+  });
+}
+const rateSrcText = (r) => r.manual ? '직접 넣은 환율' : mdText(r.date) + ' 환율';
+
+/* 지출 날짜 → Day 번호. 여행 전/후는 'pre'/'post', 여행 날짜가 없으면 null */
+function expenseDayOf(t, date) {
+  if (!t.startDate || !isoDateStr(date)) return null;
+  const n = nightsBetween(t.startDate, date);
+  if (n < 0) return 'pre';
+  const merged = t.mergeDay1 && t.endDate && nightsBetween(t.startDate, t.endDate) >= 1;
+  const d = merged ? Math.max(1, n) : n + 1;
+  return d > dayCount(t) ? 'post' : d;
+}
+const expDayKey = (t, date) => { const d = expenseDayOf(t, date); return t.id + '|' + (d === null ? date : d); };
+const openExpDays = new Set();
+
 const DAY_COLORS = ['#FF5B5B', '#7B61FF', '#1B7CFC', '#00B26B', '#FF9500', '#FF4E9B'];
 const dayColor = (d) => DAY_COLORS[(d - 1) % DAY_COLORS.length];
 
@@ -1744,6 +1891,16 @@ function normalizeLayoverList(i) {
   }).filter(Boolean).slice(0, MAX_LAYOVERS);
 }
 
+function normalizeRates(r) {
+  const out = {};
+  if (r && typeof r === 'object') Object.keys(r).forEach(function (cur) {
+    const x = r[cur];
+    if (!isForeignCur(cur) || !x || !(Number(x.rate) > 0) || !isFinite(Number(x.rate))) return;
+    out[cur] = { rate: Number(x.rate), manual: !!x.manual, date: isoDateStr(x.date) || todayISO(), at: isoDateStr(x.at) };
+  });
+  return out;
+}
+
 function normalizeTrip(t) {
   const code = (t.code && /^[A-Za-z]{2}$/.test(t.code)) ? String(t.code).toUpperCase() : (isoCode(t.country) || '');
   const country = String(t.country || '여행지');
@@ -1833,13 +1990,21 @@ function normalizeTrip(t) {
         lastLegMin: mv === 'place' ? 0 : clamp(Math.round(Number(i.lastLegMin) || 0), 0, 60 * 48)
       };
     }) : [],
-    expenses: Array.isArray(t.expenses) ? t.expenses.map((e) => ({
-      id: e.id || uid(),
-      cat: EXP_CATS.some((c) => c.name === e.cat) ? e.cat : '여가',
-      title: String(e.title || '지출'),
-      amount: Math.max(0, Number(e.amount) || 0),
-      date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? e.date : todayISO()
-    })) : [],
+    expenses: Array.isArray(t.expenses) ? t.expenses.map((e) => {
+      const x = {
+        id: e.id || uid(),
+        cat: EXP_CATS.some((c) => c.name === e.cat) ? e.cat : '여가',
+        title: String(e.title || '지출'),
+        /* amount는 늘 원화. 현지 통화로 적은 지출만 cur·local·rate가 더 붙습니다. */
+        amount: Math.max(0, Number(e.amount) || 0),
+        date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? e.date : todayISO()
+      };
+      if (isForeignCur(e.cur) && Number(e.local) > 0 && Number(e.rate) > 0) {
+        x.cur = e.cur; x.local = Number(e.local); x.rate = Number(e.rate);
+      }
+      return x;
+    }) : [],
+    rates: normalizeRates(t.rates),
     days: Math.max(1, parseInt(t.days, 10) || 1),
     /* 친구에게 받은 여행이면 원래 여행의 id (같은 여행을 다시 받으면 바꿔 끼우기용) */
     sharedFrom: String(t.sharedFrom || '').slice(0, 40)
@@ -1898,7 +2063,8 @@ function load() {
         tab: ['itinerary', 'recommend', 'expense'].includes(ui.tab) ? ui.tab : 'itinerary',
         day: Math.max(1, parseInt(ui.day, 10) || 1),
         recDay: Math.max(1, parseInt(ui.recDay, 10) || 1),
-        cityId: cityId || ''
+        cityId: cityId || '',
+        expView: ui.expView === 'all' ? 'all' : 'day'
       }
     };
   } catch (e) {
@@ -2629,7 +2795,7 @@ function renderBody() {
   const body = $('#tabBody');
   if (state.ui.tab === 'itinerary') body.innerHTML = itineraryHtml();
   else if (state.ui.tab === 'recommend') body.innerHTML = recommendHtml();
-  else body.innerHTML = expenseHtml();
+  else { body.innerHTML = expenseHtml(); refreshTabRate(trip()); }
 }
 
 /* ---------- 일정 ---------- */
@@ -3018,16 +3184,18 @@ function expenseHtml() {
   }).join('');
 
   const sorted = t.expenses.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const list = sorted.length ? sorted.map((e) => {
-    const c = EXP_CATS.find((x) => x.name === e.cat) || EXP_CATS[2];
-    return '<div class="exp-item">' +
-      '<div class="exp-badge" style="background:' + c.color + '1A">' + c.e + '</div>' +
-      '<button class="exp-main" data-act="editExp" data-id="' + e.id + '" aria-label="' + esc(e.title) + ' 수정"><b>' + esc(e.title) + '</b><small>' + esc(e.cat) + ' · ' + esc(e.date) + '</small></button>' +
-      '<div class="exp-val">' + won(e.amount) + '</div>' +
-      '<button class="exp-del" data-act="editExp" data-id="' + e.id + '" aria-label="지출 수정">' + ICON.edit + '</button>' +
-      '<button class="exp-del" data-act="delExp" data-id="' + e.id + '" aria-label="지출 삭제">' + ICON.trash + '</button>' +
-      '</div>';
-  }).join('') : '<div class="empty" style="margin-top:4px"><b>아직 지출이 없어요</b><div class="tiny">항공권 · 숙소 · 여가로 나눠서 기록해 보세요.</div></div>';
+  const byDay = state.ui.expView !== 'all';
+  const list = !sorted.length
+    ? '<div class="empty" style="margin-top:4px"><b>아직 지출이 없어요</b><div class="tiny">항공권 · 숙소 · 여가로 나눠서 기록해 보세요.</div></div>'
+    : (byDay ? expenseDaysHtml(t) : sorted.map(expenseItemHtml).join(''));
+
+  const cur = localCur(t);
+  const r = t.rates[cur];
+  const rateRow = isForeignCur(cur)
+    ? '<button class="rate-row" data-act="openRate"><span>' +
+        (r ? rateUnitText(cur) + ' = ' + rateNum(cur, r.rate) + '원<small>' + rateSrcText(r) + '</small>' : CURRENCIES[cur].n + ' 환율이 아직 없어요') +
+      '</span><em>' + (r ? '바꾸기' : '넣기') + '</em></button>'
+    : '';
 
   return '<div class="sec-head"><h3>경비</h3><span class="sub">' + t.expenses.length + '건</span></div>' +
     '<div class="exp-sum">' +
@@ -3036,10 +3204,60 @@ function expenseHtml() {
       '<div class="exp-sub">' + (total ? '이번 여행에 쓴 금액' : '아직 기록한 지출이 없어요') + '</div>' +
       '<div class="stack">' + stack + '</div>' +
       '<div class="exp-rows">' + rows + '</div>' +
+      rateRow +
     '</div>' +
     '<div class="sec-head" style="margin-top:20px"><h3>지출 내역</h3>' +
       '<button class="chip" data-act="addExp" style="padding:5px 10px">' + ICON.plus + ' 추가</button></div>' +
-    '<div class="card" style="padding:2px 12px">' + list + '</div>';
+    (sorted.length
+      ? '<div class="seg exp-view"><button class="seg-btn' + (byDay ? ' on' : '') + '" data-act="expView" data-v="day" aria-pressed="' + byDay + '">Day별</button>' +
+        '<button class="seg-btn' + (byDay ? '' : ' on') + '" data-act="expView" data-v="all" aria-pressed="' + !byDay + '">전체</button></div>'
+      : '') +
+    '<div class="card" style="padding:2px 12px">' + list + '</div>' +
+    (sorted.length && byDay && !t.startDate
+      ? '<p class="hint" style="margin:8px 4px 0">여행 날짜를 정하면 Day 1, Day 2로 묶어서 보여드려요. <button data-act="openDates" style="color:var(--blue); font-weight:700">날짜 정하기</button></p>'
+      : '');
+}
+
+function expenseItemHtml(e) {
+  const c = EXP_CATS.find((x) => x.name === e.cat) || EXP_CATS[2];
+  return '<div class="exp-item">' +
+    '<div class="exp-badge" style="background:' + c.color + '1A">' + c.e + '</div>' +
+    '<button class="exp-main" data-act="editExp" data-id="' + esc(e.id) + '" aria-label="' + esc(e.title) + ' 수정"><b>' + esc(e.title) + '</b><small>' + esc(e.cat) + ' · ' + esc(e.date) + '</small></button>' +
+    '<div class="exp-val">' + won(e.amount) + (e.cur ? '<small>' + curText(e.cur, e.local) + '</small>' : '') + '</div>' +
+    '<button class="exp-del" data-act="editExp" data-id="' + esc(e.id) + '" aria-label="지출 수정">' + ICON.edit + '</button>' +
+    '<button class="exp-del" data-act="delExp" data-id="' + esc(e.id) + '" aria-label="지출 삭제">' + ICON.trash + '</button>' +
+    '</div>';
+}
+
+/* Day별 합계. 누르면 그날 쓴 내역이 펼쳐집니다. */
+function expenseDaysHtml(t) {
+  const groups = [];
+  if (t.startDate) {
+    groups.push({ key: 'pre', name: '여행 전', sub: '', color: '#B0B8C1' });
+    for (let d = 1; d <= dayCount(t); d++) {
+      groups.push({ key: d, name: 'Day ' + d, sub: dayDateLabel(t, d), color: dayColor(d), date: tripDayISO(t, d) });
+    }
+    groups.push({ key: 'post', name: '여행 후', sub: '', color: '#B0B8C1' });
+  } else {
+    Array.from(new Set(t.expenses.map((e) => e.date))).sort().forEach(function (date) {
+      groups.push({ key: date, name: mdText(date), sub: '', color: '#B0B8C1', date: date });
+    });
+  }
+  return groups.map(function (g) {
+    const key = t.id + '|' + g.key;
+    const items = t.expenses.filter((e) => expDayKey(t, e.date) === key).sort((a, b) => a.date.localeCompare(b.date));
+    if (!items.length && (g.key === 'pre' || g.key === 'post')) return '';
+    const open = openExpDays.has(key);
+    const sum = items.reduce((s, e) => s + e.amount, 0);
+    return '<div class="exp-day' + (open ? ' open' : '') + '">' +
+      '<button class="exp-day-h' + (sum ? '' : ' zero') + '" data-act="toggleExpDay" data-k="' + esc(key) + '" aria-expanded="' + open + '">' +
+        '<span class="dot" style="background:' + g.color + '"></span><b>' + g.name + '</b>' +
+        '<small>' + [g.sub, items.length ? items.length + '건' : ''].filter(Boolean).join(' · ') + '</small>' +
+        '<span class="sum">' + won(sum) + '</span>' + ICON.down + '</button>' +
+      (open ? '<div class="exp-day-b">' + (items.length ? items.map(expenseItemHtml).join('') : '<p class="hint" style="margin:0">이날 쓴 내역이 없어요.</p>') +
+        (g.date ? '<button class="chip" data-act="addExp" data-date="' + g.date + '">' + ICON.plus + ' ' + g.name + ' 지출 추가</button>' : '') + '</div>' : '') +
+      '</div>';
+  }).join('');
 }
 
 /* =====================================================================
@@ -5463,53 +5681,176 @@ function openDayPicker(itemId) {
 }
 
 /* ---------- 지출 ---------- */
-function openExpense(editId) {
+function openExpense(editId, presetDate) {
   const t = trip();
   const editing = editId ? t.expenses.find(function (e) { return e.id === editId; }) || null : null;
   let cat = editing && EXP_CATS.some(function (c) { return c.name === editing.cat; }) ? editing.cat : '여가';
   const seg = EXP_CATS.map((c) => '<button class="seg-btn' + (c.name === cat ? ' on' : '') + '" data-act="cat" data-v="' + c.name + '">' + c.e + ' ' + c.name + '</button>').join('');
 
+  /* 고를 수 있는 통화: 여행지 통화 · 달러 · 원 (국내 여행은 원만) */
+  const home = localCur(t);
+  const curs = home === 'KRW' ? ['KRW'] : Array.from(new Set([home, 'USD', 'KRW']));
+  if (editing && editing.cur && !curs.includes(editing.cur)) curs.unshift(editing.cur);
+  const last = t.expenses[t.expenses.length - 1];
+  const inTrip = typeof expenseDayOf(t, presetDate || todayISO()) === 'number';
+  let cur = editing ? (editing.cur || 'KRW') : (inTrip ? home : (last && last.cur) || 'KRW');
+  if (!curs.includes(cur)) cur = 'KRW';
+  /* 통화마다 이 시트에서 쓸 환율. touched면 사용자가 여기서 고친 값 */
+  const draft = {};
+  if (editing && editing.cur) draft[editing.cur] = { rate: editing.rate, saved: true };
+
   Sheet.open(editing ? '지출 수정' : '지출 추가',
     '<label class="lbl">카테고리</label>' +
     '<div class="seg" id="exCats">' + seg + '</div>' +
-    '<label class="lbl">금액</label>' +
-    '<input class="field" id="exAmount" inputmode="numeric" placeholder="0" autocomplete="off" style="text-align:right; font-weight:800; font-size:20px" value="' + (editing ? Number(editing.amount).toLocaleString('ko-KR') : '') + '">' +
-    '<label class="lbl">내역</label>' +
-    '<input class="field" id="exTitle" placeholder="예: 김포–후쿠오카 왕복" maxlength="50" autocomplete="off" value="' + (editing ? esc(editing.title) : '') + '">' +
-    '<label class="lbl">날짜</label>' +
-    '<input class="field" id="exDate" type="date" value="' + esc(editing && editing.date ? editing.date : todayISO()) + '">' +
+    '<label class="lbl" for="exAmount">금액</label>' +
+    (curs.length > 1 ? '<div class="seg" id="exCurs" style="margin-bottom:8px">' + curs.map((c) => '<button class="seg-btn" data-act="cur" data-v="' + c + '">' + CURRENCIES[c].n + '</button>').join('') + '</div>' : '') +
+    '<input class="field" id="exAmount" placeholder="0" autocomplete="off" style="text-align:right; font-weight:800; font-size:20px">' +
+    '<div class="rate-box" id="exRateBox" hidden>' +
+      '<div class="rate-won"><span>원화로</span><b id="exWon"></b></div>' +
+      '<div class="rate-edit"><span id="exRateUnit"></span><input class="field" id="exRate" inputmode="decimal" autocomplete="off" placeholder="환율" aria-label="환율"><span>원</span></div>' +
+      '<div class="rate-foot"><span id="exRateSrc"></span><button data-act="loadRate">오늘 환율 불러오기</button></div>' +
+    '</div>' +
+    '<label class="lbl" for="exTitle">내역</label>' +
+    '<input class="field" id="exTitle" placeholder="예: 점심 라멘" maxlength="50" autocomplete="off" value="' + (editing ? esc(editing.title) : '') + '">' +
+    '<label class="lbl" for="exDate">날짜</label>' +
+    '<input class="field" id="exDate" type="date" value="' + esc(editing && editing.date ? editing.date : (presetDate || todayISO())) + '">' +
     '<p class="hint" id="exHint">카테고리는 항공권 · 숙소 · 여가 세 가지예요.</p>' +
     '<div style="height:8px"></div>' +
     '<button class="btn-primary" data-act="save">' + (editing ? '수정 저장' : '저장') + '</button>');
 
-  const amountInput = $('#exAmount');
+  const amountInput = $('#exAmount'), rateInput = $('#exRate');
+  if (editing) amountInput.value = fmtNumInput(editing.cur ? editing.local : Math.round(editing.amount), CURRENCIES[cur].dp);
+  const alive = () => amountInput.isConnected;
+
+  function drawWon() {
+    const d = draft[cur];
+    $('#exWon').textContent = d && d.rate ? won(numOf(amountInput.value) * d.rate) : '–';
+  }
+  function drawRate(srcText) {
+    const foreign = cur !== 'KRW';
+    $('#exRateBox').hidden = !foreign;
+    amountInput.inputMode = CURRENCIES[cur].dp ? 'decimal' : 'numeric';
+    $$('#exCurs .seg-btn').forEach((b) => b.classList.toggle('on', b.dataset.v === cur));
+    if (!foreign) return;
+    const d = draft[cur];
+    $('#exRateUnit').textContent = rateUnitText(cur) + ' =';
+    rateInput.value = d && d.rate ? rateNum(cur, d.rate) : '';
+    $('#exRateSrc').textContent = srcText || (!d ? '환율을 넣어 주세요' : d.saved ? '적을 때 쓴 환율' : rateSrcText(d));
+    drawWon();
+  }
+  function pickCur() {
+    const c = cur;
+    if (c === 'KRW' || draft[c]) { drawRate(); return; }
+    if (t.rates[c]) draft[c] = Object.assign({}, t.rates[c]);
+    drawRate(draft[c] ? '' : '환율을 불러오는 중이에요');
+    ensureRate(t, c).then(function (r) {
+      if (!alive() || (draft[c] && (draft[c].touched || draft[c].saved))) return;
+      if (r) draft[c] = Object.assign({}, r);
+      if (cur === c) drawRate(r ? '' : '환율을 못 불러왔어요. 직접 넣어 주세요');
+    });
+  }
+  pickCur();
 
   sheetClickHandler = function (act, el) {
     if (act === 'cat') {
       cat = el.dataset.v;
       $$('#exCats .seg-btn').forEach((b) => b.classList.toggle('on', b.dataset.v === cat));
+    } else if (act === 'cur') {
+      cur = el.dataset.v;
+      amountInput.value = fmtNumInput(CURRENCIES[cur].dp ? amountInput.value : Math.round(numOf(amountInput.value)) || '', CURRENCIES[cur].dp);
+      pickCur();
+    } else if (act === 'loadRate') {
+      const c = cur;
+      $('#exRateSrc').textContent = '환율을 불러오는 중이에요';
+      fetchRate(c).then(function (r) {
+        if (!alive()) return;
+        if (r) draft[c] = Object.assign({ touched: true }, r);
+        if (cur === c) drawRate(r ? '' : '환율을 못 불러왔어요. 직접 넣어 주세요');
+      });
     } else if (act === 'save') {
-      const raw = ($('#exAmount').value || '').replace(/[^\d]/g, '');
-      const amount = parseInt(raw, 10) || 0;
-      const title = $('#exTitle').value.trim();
-      const date = $('#exDate').value || todayISO();
+      const value = numOf(amountInput.value);
+      const foreign = cur !== 'KRW';
+      const d = draft[cur];
       const hint = $('#exHint');
-      if (!amount) { hint.className = 'hint err'; hint.textContent = '금액을 입력해 주세요.'; amountInput.focus(); return; }
-      if (editing) {
-        Object.assign(editing, { cat: cat, title: title || cat + ' 지출', amount: amount, date: date });
-      } else {
-        t.expenses.push({ id: uid(), cat: cat, title: title || cat + ' 지출', amount: amount, date: date });
+      const fail = function (msg, input) { hint.className = 'hint err'; hint.textContent = msg; input.focus(); };
+      if (!value) { fail('금액을 입력해 주세요.', amountInput); return; }
+      if (foreign && !(d && d.rate > 0)) { fail('환율을 입력해 주세요.', rateInput); return; }
+      const amount = foreign ? Math.round(value * d.rate) : value;
+      const date = $('#exDate').value || todayISO();
+      const item = editing || { id: uid() };
+      Object.assign(item, { cat: cat, title: $('#exTitle').value.trim() || cat + ' 지출', amount: amount, date: date });
+      if (foreign) Object.assign(item, { cur: cur, local: value, rate: d.rate });
+      else { delete item.cur; delete item.local; delete item.rate; }
+      if (!editing) {
+        t.expenses.push(item);
+        /* 새 지출에서 고친 환율은 다음 지출에도 이어서 씁니다. 예전 지출을 고칠 때는 그 지출만 바꿉니다. */
+        if (foreign && d.touched) t.rates[cur] = { rate: d.rate, manual: !!d.manual, date: d.date, at: d.at || '' };
       }
+      openExpDays.add(expDayKey(t, date));
       save(); Sheet.close(); render();
-      toast(won(amount) + ' · ' + cat + (editing ? ' 지출을 수정했어요' : ' 지출을 기록했어요'));
+      toast((foreign ? curText(cur, value) + ' (' + won(amount) + ')' : won(amount)) + ' · ' + cat + (editing ? ' 지출을 수정했어요' : ' 지출을 기록했어요'));
     }
   };
 
   amountInput.addEventListener('input', function () {
-    const digits = this.value.replace(/[^\d]/g, '').slice(0, 10);
-    this.value = digits ? Number(digits).toLocaleString('ko-KR') : '';
+    this.value = fmtNumInput(this.value, CURRENCIES[cur].dp);
+    if (cur !== 'KRW') drawWon();
+  });
+  rateInput.addEventListener('input', function () {
+    this.value = fmtNumInput(this.value, 4);
+    draft[cur] = { rate: numOf(this.value) / CURRENCIES[cur].unit, manual: true, date: todayISO(), at: '', touched: true };
+    $('#exRateSrc').textContent = '직접 넣은 환율';
+    drawWon();
   });
   amountInput.focus();
+}
+
+/* ---------- 여행 환율 ---------- */
+function openRate() {
+  const t = trip();
+  const cur = localCur(t);
+  const name = CURRENCIES[cur].n;
+  const used = t.expenses.filter((e) => e.cur === cur);
+  let next = t.rates[cur] ? Object.assign({}, t.rates[cur]) : null;
+
+  Sheet.open(name + ' 환율',
+    '<p class="hint" style="margin-top:0">새로 적는 지출에 이 환율을 써요. 환전한 환율이 있으면 직접 넣어 주세요.</p>' +
+    '<div class="rate-box"><div class="rate-edit" style="margin-top:0"><span>' + rateUnitText(cur) + ' =</span>' +
+      '<input class="field" id="rtRate" inputmode="decimal" autocomplete="off" placeholder="환율" aria-label="환율"><span>원</span></div>' +
+      '<div class="rate-foot"><span id="rtSrc"></span><button data-act="loadRate">오늘 환율 불러오기</button></div></div>' +
+    (used.length ? '<label class="opt-row" style="margin-top:12px"><input type="checkbox" id="rtApply"><span>이미 적은 ' + name + ' 지출 ' + used.length + '건도 이 환율로 다시 계산하기</span></label>' : '') +
+    '<p class="hint" id="rtHint"></p>' +
+    '<button class="btn-primary" data-act="save" style="margin-top:8px">저장</button>');
+  const input = $('#rtRate');
+  function draw(src) {
+    input.value = next ? rateNum(cur, next.rate) : '';
+    $('#rtSrc').textContent = src || (next ? rateSrcText(next) : '아직 환율이 없어요');
+  }
+  draw();
+  input.addEventListener('input', function () {
+    this.value = fmtNumInput(this.value, 4);
+    next = { rate: numOf(this.value) / CURRENCIES[cur].unit, manual: true, date: todayISO(), at: '' };
+    $('#rtSrc').textContent = '직접 넣은 환율';
+  });
+  sheetClickHandler = function (act) {
+    if (act === 'loadRate') {
+      $('#rtSrc').textContent = '환율을 불러오는 중이에요';
+      fetchRate(cur).then(function (r) {
+        if (!input.isConnected) return;
+        if (r) next = r;
+        draw(r ? '' : '환율을 못 불러왔어요. 직접 넣어 주세요');
+      });
+    } else if (act === 'save') {
+      if (!next || !(next.rate > 0)) {
+        $('#rtHint').className = 'hint err'; $('#rtHint').textContent = '환율을 입력해 주세요.'; input.focus(); return;
+      }
+      t.rates[cur] = next;
+      const apply = $('#rtApply') && $('#rtApply').checked;
+      if (apply) used.forEach(function (e) { e.rate = next.rate; e.amount = Math.round(e.local * next.rate); });
+      save(); Sheet.close(); render();
+      toast(rateUnitText(cur) + ' = ' + rateNum(cur, next.rate) + '원' + (apply ? '으로 ' + used.length + '건을 다시 계산했어요' : '으로 저장했어요'));
+    }
+  };
 }
 
 /* ---------- 더보기 ---------- */
@@ -5803,7 +6144,15 @@ $('#tabBody').addEventListener('click', function (e) {
   else if (act === 'fitMap') { MapView.fit(); }
   else if (act === 'recDay') { state.ui.recDay = parseInt(el.dataset.day, 10); save(); renderBody(); }
   else if (act === 'addRec') { addRec(parseInt(el.dataset.i, 10)); }
-  else if (act === 'addExp') { openExpense(); }
+  else if (act === 'addExp') { openExpense('', el.dataset.date || ''); }
+  else if (act === 'openRate') { openRate(); }
+  else if (act === 'openDates') { openTripDates(); }
+  else if (act === 'expView') { state.ui.expView = el.dataset.v; save(); renderBody(); }
+  else if (act === 'toggleExpDay') {
+    const k = el.dataset.k;
+    if (openExpDays.has(k)) openExpDays.delete(k); else openExpDays.add(k);
+    renderBody();
+  }
   else if (act === 'delExp') { deleteExpense(id); }
   else if (act === 'editExp') { openExpense(id); }
 });
@@ -5899,7 +6248,7 @@ const Share = {
     const o = serializeState().trips.find(function (x) { return x.id === t.id; }) || {};
     const copy = JSON.parse(JSON.stringify(o));
     copy.cities = (copy.cities || []).map(function (c) { const cc = Object.assign({}, c); cc.attractions = []; return cc; });
-    if (!opts.expenses) copy.expenses = [];
+    if (!opts.expenses) { copy.expenses = []; delete copy.rates; }
     if (!opts.notes) (copy.itinerary || []).forEach(function (i) { i.note = ''; });
     (copy.itinerary || []).forEach(function (i) {
       Object.keys(i).forEach(function (k) { if (i[k] === '' || i[k] === 0 || (Array.isArray(i[k]) && !i[k].length)) { if (k !== 'day' && k !== 'lat' && k !== 'lng') delete i[k]; } });
